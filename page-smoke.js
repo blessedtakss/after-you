@@ -1425,6 +1425,54 @@ function placeColours(html) {
     coloursChecked.push(id);
   });
 }
+// The covers (docs/covers/PROMPTS.md): one drawing per place above the Opening's map, a stencil the style sheet
+// paints in the soft ink through a mask. Every url() in the style sheet (in any case) is a cover rule, each rule
+// gives a registered place its own file (covers/<place>.webp), every place has exactly one rule (a new place needs
+// its cover before this passes), and each file is there, a WebP of 1440x480 with transparency, at most 80 KB: a
+// missing or broken file would leave a blank band above the map. The rule's frame (masks only where masks exist,
+// none under forced colours or in print) is checked as written.
+var COVER_W = 1440, COVER_H = 480, COVER_CAP = 80 * 1024, coversFound = [];
+function webpOf(file) {
+  var b;
+  try { b = readFile(file, 'binary'); } catch (e) { throw new Error('the cover ' + file + ' is named in index.html but cannot be read'); }
+  function tag(at) { return String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]); }
+  if (b.length < 30 || tag(0) !== 'RIFF' || tag(8) !== 'WEBP') throw new Error('the cover ' + file + ' is not a WebP file');
+  var kind = tag(12), w, h, alpha;
+  if (kind === 'VP8X') {                            // extended: a flags byte, then the canvas size less one, 24 bits each
+    alpha = (b[20] & 0x10) !== 0;
+    w = 1 + (b[24] | b[25] << 8 | b[26] << 16); h = 1 + (b[27] | b[28] << 8 | b[29] << 16);
+  } else if (kind === 'VP8L') {                     // lossless: 14 bits of width less one, 14 of height less one, the alpha bit
+    var bits = b[21] | b[22] << 8 | b[23] << 16 | b[24] << 24;
+    w = 1 + (bits & 0x3FFF); h = 1 + (bits >>> 14 & 0x3FFF); alpha = (bits >>> 28 & 1) === 1;
+  } else {
+    throw new Error('the cover ' + file + ' is a simple lossy WebP, which has no transparency');
+  }
+  return { bytes: b.length, w: w, h: h, alpha: alpha };
+}
+function covers(html) {
+  var css = html.slice(html.indexOf('<style>'), html.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+  var rule = /:root\[data-place="([a-z]+)"\] \.opening \.map-figure::before \{ content: ""; --cover: url\("([^"]*)"\); \}/g, m, seen = {}, rules = 0;
+  while ((m = rule.exec(css))) {
+    var id = m[1], file = m[2];
+    if (!PL.byId[id]) throw new Error('a cover for a place this page does not have: ' + id);
+    if (seen[id]) throw new Error('two covers for ' + id);
+    if (file !== 'covers/' + id + '.webp') throw new Error('the cover of ' + id + ' is ' + file + ', not covers/' + id + '.webp');
+    var f = webpOf(file);
+    if (f.w !== COVER_W || f.h !== COVER_H) throw new Error('the cover ' + file + ' is ' + f.w + 'x' + f.h + ', not ' + COVER_W + 'x' + COVER_H);
+    if (!f.alpha) throw new Error('the cover ' + file + ' has no transparency, so its mask would paint a solid slab');
+    if (f.bytes > COVER_CAP) throw new Error('the cover ' + file + ' is ' + f.bytes + ' bytes, over ' + COVER_CAP);
+    seen[id] = true; rules++; hooks++;
+  }
+  if ((css.match(/url\(/gi) || []).length !== rules) throw new Error('a url() in the style sheet that is not a cover rule of the form the covers use');
+  var bare = PL.order.filter(function (id) { return !seen[id]; });
+  if (bare.length) throw new Error('no cover for ' + bare.join(', ') + ' (each place has one above the Opening\'s map: docs/covers/PROMPTS.md)');
+  if (css.indexOf('@supports ((mask-image: none) or (-webkit-mask-image: none)) {\n  .opening .map-figure::before {') < 0) throw new Error('the covers are not drawn only where masks exist');
+  var forced = /@media \(forced-colors: active\) \{([\s\S]*?)\n\}/.exec(css);
+  if (!forced || forced[1].indexOf('.opening .map-figure::before { display: none; }') < 0) throw new Error('the covers are not hidden under forced colours');
+  if (!/@media print \{\s*\.opening \.map-figure::before \{ display: none; \}\s*\}/.test(css)) throw new Error('the covers are not left off paper');
+  hooks += 3;
+  coversFound = PL.order.slice();
+}
 (function () {
   where = 'index.html and app.js';
   W.use(VALLEY);                                    // the copy at rest in index.html is the valley's
@@ -1615,6 +1663,7 @@ function placeColours(html) {
   // place app.js marks on the root, each pair the page draws with at least as far apart as the valley's
   has(app, "document.documentElement.setAttribute('data-place', state.place)", 'the place in hand marked for the style sheet');
   placeColours(html);
+  covers(html);
   if (/\b(alert|confirm|prompt)\s*\(|window\.print|<form|requestAnimationFrame/.test(app + html + scripts)) throw new Error('a call or tag the host forbids');
   // the opening is complete at rest: its static copy is the copy in words.js
   var op = W.opening(valleyRules);
@@ -1630,6 +1679,7 @@ print('Places checked: ' + RUN.join(', ') + ' (registered: ' + PL.order.join(', 
 RUN.forEach(function (id) { print('Leak list of ' + id + ': ' + leakListOf(id).length + ' words of other places'); });
 print('AYWords functions exercised: ' + NAMES.length + ' of ' + NAMES.length + ' (and the lexicon\'s use and title)');
 print('Engine fields read: ' + fieldsRead + '; page hooks found: ' + hooks + '; places with colours of their own, checked against the valley\'s: ' + (coloursChecked.join(', ') || 'none'));
+print('Covers above the Opening\'s map: ' + coversFound.join(', '));
 print('Sentences checked: ' + sentences);
 print('Time: ' + secs.toFixed(1) + ' s');
 if (secs > SECONDS_A_PLACE * RUN.length) throw new Error('page-smoke.js took longer than ' + (SECONDS_A_PLACE * RUN.length) + ' seconds (' + SECONDS_A_PLACE + ' for each place checked)');

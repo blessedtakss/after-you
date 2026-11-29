@@ -2,6 +2,22 @@
 
 What the checks gave on each release, newest first. The page check run compares against a tag itself, so these values are for reading a failure, not inputs to the run. After a new release is tagged, `checks/run-all.sh <tag>` prints the new values in its "Hashes" block.
 
+## v0.4.0: the cover drawings
+
+Measured on 29 November 2026 with `checks/run-all.sh v0.3.0` on the working tree that was then committed and tagged v0.4.0 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (15 of 15 checks, against v0.3.0, 477 s)`.
+
+Every fingerprint the run compares at a ref is the same as at v0.3.0, and so the same as the tables below: the `harness.js` gate lines (12 PASS, sha256 `8039556e2f3d7e3d…`), the valley's sentence stream (fnv1a32 `6d84219b` over 382,559 sentences), the valley-only page (page `abf3fee6`, maps `7a78d3e9`), the five-place valley walk (page `c8f9bb5d`, 168 of 168 steps with the same markup and maps), the words fingerprint over all places (fnv1a32 `5ac5fa25` over 2,381,819 sentences), the sheet drawings (103 drawings, fnv1a32 `035800f1`), every place's walk (840 steps, page `e95ec1c3`, maps `0e6f0738`) and part 15 (89 checks, log fnv1a32 `006e45ae`). The covers are drawn by CSS alone, as a `::before` on the Opening's map figure, so no markup and no map changes.
+
+What is new or has moved in this release:
+
+| Part | v0.4.0 |
+| --- | --- |
+| 1. `page-smoke.js` | `PAGE SMOKE: PASS` in 223 s: 2,381,819 sentences checked, 4,849,132 engine fields read, 338 page hooks found (v0.3.0: 330; the eight new ones are the five cover rules and their `@supports`, forced-colors and print frames). New line: `Covers above the Opening's map: valley, banks, watch, bridges, saltmarket`. The check requires exactly one cover rule for every place, each `covers/<place>.webp`, 1440 x 480 with alpha and at most 80 KB |
+| The cover files | `covers/valley.webp` 67,006 bytes, `banks.webp` 41,278, `watch.webp` 29,190, `bridges.webp` 58,650, `saltmarket.webp` 38,496 (234,620 in all); `covers/og.jpg`, the link preview for the web address only, 1200 x 630, 165,402 bytes |
+| 13. `preview.html` current | 4 of 4, rebuilt for the new CSS |
+
+Seen in a real browser before the release: the five covers in light and dark at 1280 x 800, 1280 x 720 and 375 x 812; changing place changes the cover; no new scroll at 1280 x 800 and no change of height at 1280 x 720 when earlier lives are listed; nothing printed in their place. `tools/pages.sh` was tried in a throwaway clone with a test tag that was never pushed: it copies the five covers and `og.jpg`, adds the link-preview tags before `</head>` (the one difference from `preview.html`), and refuses to build when a cover is missing; built from an older tag it gives exactly what the `gh-pages` branch holds.
+
 ## v0.3.0: the motion and the sound
 
 Measured on 27 November 2026 with `checks/run-all.sh v0.2.1` on the working tree that was then committed and tagged v0.3.0 (the md5 of every game file at the start and end of the run is the tagged file's): `RUN-ALL: PASS (15 of 15 checks, against v0.2.1, 477 s)`.

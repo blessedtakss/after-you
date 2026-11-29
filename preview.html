@@ -369,6 +369,26 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
    list cannot push the Opening past the foot of a laptop's window */
 .past details { min-width: 0; }
 .past details ol { margin-top: 0.2rem; }
+/* the cover: one still drawing per place above the Opening's map. Its file (covers/<place>.webp) is a stencil,
+   black with the ink as its opacity, painted here in the soft ink through a mask, so the one file follows the
+   light and the dark sheet. Whole at 3:1 from 40rem; on a phone its sides go (5:2), and on a short laptop
+   screen its top and bottom (4:1), so the first screen keeps its room. Only a place with a file has a rule
+   that gives the drawing content, and a browser without masks draws nothing. */
+@supports ((mask-image: none) or (-webkit-mask-image: none)) {
+  .opening .map-figure::before {
+    display: block; width: 100%; max-width: 38rem; aspect-ratio: 5 / 2;
+    background: var(--ink-soft);
+    -webkit-mask: var(--cover) center / cover no-repeat;
+    mask: var(--cover) center / cover no-repeat;
+  }
+  :root[data-place="valley"] .opening .map-figure::before { content: ""; --cover: url("covers/valley.webp"); }
+  :root[data-place="banks"] .opening .map-figure::before { content: ""; --cover: url("covers/banks.webp"); }
+  :root[data-place="watch"] .opening .map-figure::before { content: ""; --cover: url("covers/watch.webp"); }
+  :root[data-place="bridges"] .opening .map-figure::before { content: ""; --cover: url("covers/bridges.webp"); }
+  :root[data-place="saltmarket"] .opening .map-figure::before { content: ""; --cover: url("covers/saltmarket.webp"); }
+}
+@media (min-width: 40rem) { .opening .map-figure::before { aspect-ratio: 3 / 1; } }
+@media (min-width: 60rem) and (max-height: 47.99rem) { .opening .map-figure::before { aspect-ratio: 4 / 1; } }
 
 /* ---- the day: header ---- */
 .daybar { display: grid; gap: 0.9rem 2.5rem; align-items: end; padding-bottom: 0.9rem; margin-bottom: 1rem; border-bottom: 1.5px solid var(--ink); }
@@ -879,6 +899,12 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
 @media (forced-colors: active) {
   .opt-face, .m, .k, .track-day, .meter-bar, .meter-fill, .scale-bar, .scale-block, .scale-pin, .why-mark, .flow-col i { forced-color-adjust: none; }
   .fx { display: none; }                         /* the motion's layers on the maps: the drawing at rest is all of it */
+  .opening .map-figure::before { display: none; } /* the cover: forced colours would paint it as a blank slab */
+}
+/* the cover is left off paper: printed with background graphics, Chrome's PDF of a mask shows in macOS's
+   own PDF viewer as a slab of ink, and without them it would be an empty band */
+@media print {
+  .opening .map-figure::before { display: none; }
 }
 </style>
 

@@ -1,6 +1,6 @@
 # Design notes
 
-These notes record how After You was designed and built: the first version (v0.1.0, published 22 November 2026) and the four new places of v0.2.0 (published 26 November 2026). They were written during the build in a scratch folder that does not last, and were copied here on 2026-11-26 so that later work keeps them. The design of the motion and sound pass ([motion-sound/SPEC.md](motion-sound/SPEC.md)) was added on 2026-11-27, amended as built.
+These notes record how After You was designed and built: the first version (v0.1.0, published 22 November 2026) and the four new places of v0.2.0 (published 26 November 2026). They were written during the build in a scratch folder that does not last, and were copied here on 2026-11-26 so that later work keeps them. The design of the motion and sound pass ([motion-sound/SPEC.md](motion-sound/SPEC.md)) was added on 2026-11-27, amended as built, and the prompts and record of the cover pictures ([covers/PROMPTS.md](covers/PROMPTS.md)) on 2026-11-28, revised on 2026-11-29.
 
 Each note is a record of its time: it says what was decided, believed and measured when it was written. Later notes, the binding decisions below and the code supersede it where they differ. The code is the authority on what the game does now: the header comment of `engine.js`, then `words.js` and `places/`. The notes describe the model and the scoring in full, so they are spoilers.
 
@@ -140,6 +140,12 @@ The page map was written on 23 November, before the places were designed; the si
 |---|---|---|
 | [motion-sound/SPEC.md](motion-sound/SPEC.md) | The design of `motion.js` and `sound.js`, as built: the luck-or-choice rule made mechanical, the motion event by event, the Afterwards as a time-lapse, the sound and the music slot, reduced motion and access, the hooks and payloads `app.js` hands the modules, and part 15 of the checks. Amended where the build or its review changed it, each amendment marked **As built**. | 2026-11-27 00:13, amended 2026-11-27 |
 
+### 8. The cover pictures
+
+| Document | What it is | Written |
+|---|---|---|
+| [covers/PROMPTS.md](covers/PROMPTS.md) | The cover drawings above the Opening's map: how the page shows them (a stencil in the soft ink, one file for light and dark, the crops), what they must not show, the Midjourney settings and the six prompts (the Bridges' revised after its first results put carts at the bridges), how to choose among the results, and what was made from them with `tools/stencil.html`. | 2026-11-28, revised 2026-11-29 |
+
 ## Where each note came from
 
 | Here | Source (the scratch folder was not kept) |
@@ -189,6 +195,7 @@ The page map was written on 23 November, before the places were designed; the si
 | `places/REVIEW-ROUND.md` | the review workflow's result (JSON, not kept) |
 | `places/LEAD-DECISIONS.md` | `<scratch>/places/final/LEAD-DECISIONS.md` |
 | `motion-sound/SPEC.md` | the pass's design, written before the build and amended as built (its header line lists the amendments) |
+| `covers/PROMPTS.md` | written here, before the pictures were made, and revised as they were |
 
 ## What was changed in the copies
 
@@ -203,4 +210,4 @@ Each copied note is the note as it was, except that:
 
 Nothing else in them was changed, except that [places/LEAD-DECISIONS.md](places/LEAD-DECISIONS.md) gained a section 6 on 2026-11-27, for the motion and sound pass, and a sentence at the end of its header line saying so; its sections 1 to 5 are as copied. [places/REVIEW-ROUND.md](places/REVIEW-ROUND.md) is rendered from the review workflow's JSON result (paths made neutral the same way, and `<` escaped outside code), and each `PRESET.md` quotes `engine.js`.
 
-[motion-sound/SPEC.md](motion-sound/SPEC.md), added on 2026-11-27, is not a copy as it was: it starts with a header line, and each place where the build or its review changed the design is amended and marked **As built**.
+[motion-sound/SPEC.md](motion-sound/SPEC.md), added on 2026-11-27, is not a copy as it was: it starts with a header line, and each place where the build or its review changed the design is amended and marked **As built**. [covers/PROMPTS.md](covers/PROMPTS.md) was never a copy: it was written in this folder and is revised in place, each revision dated in it.

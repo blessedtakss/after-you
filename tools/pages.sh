@@ -7,11 +7,18 @@
 #
 # GitHub Pages serves the gh-pages branch as it is. The site is the tag's game and nothing else: the tag's
 # preview.html (its index.html in the host's skeleton, re-checked with checks/page/preview.py) as
-# index.html, the files that page loads, the music its sound.js registers (each src in TRACKS, under
-# music/; a registered file the tag does not have stops the build, and with none registered nothing is
-# added), a .nojekyll so that GitHub serves the files untouched, and a version.txt naming the tag and
-# its commit. The variants are left out: served from the same address they
+# index.html, the files that page loads (by src or href, and by url() in its style sheet: the covers above
+# the Opening's map), the music its sound.js registers (each src in TRACKS, under music/; a registered file
+# the tag does not have stops the build, and with none registered nothing is added), a .nojekyll so that
+# GitHub serves the files untouched, and a version.txt naming the tag and its commit. A file the page names
+# that the tag does not have stops the build. The variants are left out: served from the same address they
 # would share the main page's list of earlier lives, shorten it and relabel its places.
+#
+# The link preview: when the tag has covers/og.jpg (a JPEG of 1200x630, from docs/covers/PROMPTS.md), it is
+# copied too, and the site's index.html gains the tags that chat apps and social sites read for a link's
+# card (its title, the Opening's premise as the description, the picture by its full address on this site),
+# written just before </head>. That is the one way the site's index.html may differ from the tag's
+# preview.html. The address is worked out from the origin remote (github.com/<owner>/<repo>).
 #
 # Only the gh-pages branch is written. The working tree, the index and every other branch are untouched,
 # so this can run with uncommitted work in the folder. Push the tag before the site, and one version at a
@@ -51,12 +58,22 @@ if ! printf '%s\n' "$CHECK" | grep -q '^same  *preview\.html '; then
   echo "pages: $TAG's preview.html is not its index.html in the host skeleton; nothing was built" >&2; exit 1
 fi
 
-python3 - "$TMP/build" "$TMP/site" <<'PY'
-import os, re, shutil, sys
-build, site = sys.argv[1], sys.argv[2]
+ORIGIN=$(git remote get-url origin 2>/dev/null || true)
+SITE_URL=
+if [[ $ORIGIN =~ github\.com[:/]([^/]+)/([^/]+)$ ]]; then
+  OWNER=$(printf '%s' "${BASH_REMATCH[1]}" | tr '[:upper:]' '[:lower:]'); REPO=${BASH_REMATCH[2]%.git}
+  SITE_URL="https://$OWNER.github.io/$REPO/"
+fi
+
+python3 - "$TMP/build" "$TMP/site" "$SITE_URL" <<'PY'
+import html, os, re, shutil, sys
+build, site, site_url = sys.argv[1], sys.argv[2], sys.argv[3]
 page = open(os.path.join(build, 'preview.html'), encoding='utf-8').read()
-refs = sorted({r for r in re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', page, re.I)
-               if not re.match(r'([a-z][a-z0-9+.-]*:|//|#)', r, re.I)})
+# what the page loads: src and href attributes, and url() in its style sheet (comments taken out first, since
+# they may name a file in prose)
+css = re.sub(r'/\*[\s\S]*?\*/', '', ''.join(re.findall(r'<style[^>]*>([\s\S]*?)</style>', page, re.I)))
+named = re.findall(r'(?:src|href)\s*=\s*["\']([^"\']+)["\']', page, re.I) + [m[1] for m in re.findall(r'url\(\s*(["\']?)([^"\')]+)\1\s*\)', css)]
+refs = sorted({r for r in named if not re.match(r'([a-z][a-z0-9+.-]*:|//|#)', r, re.I)})
 os.makedirs(site)
 shutil.copyfile(os.path.join(build, 'preview.html'), os.path.join(site, 'index.html'))
 for r in refs:
@@ -145,6 +162,58 @@ if 'sound.js' in loaded:
             sys.exit('pages: sound.js registers ' + src + ' for ' + key + ', which the tag does not have')
         os.makedirs(os.path.join(site, 'music'), exist_ok=True)
         shutil.copyfile(os.path.join(build, src), os.path.join(site, src))
+
+# The link preview, when the tag has one: the picture copied, and the tags a link's card is made from
+# written into the site's index.html just before </head>. The description is the Opening's premise as the
+# page states it at rest (the valley's).
+og = os.path.join(build, 'covers', 'og.jpg')
+if os.path.isfile(og):
+    b = open(og, 'rb').read()
+    def jpeg_size(b):
+        if b[:2] != b'\xff\xd8':
+            sys.exit('pages: covers/og.jpg is not a JPEG')
+        i = 2
+        while i + 9 < len(b):
+            if b[i] != 0xFF:
+                sys.exit('pages: covers/og.jpg: a JPEG marker was expected at byte ' + str(i))
+            mk = b[i + 1]
+            if mk in (0xD8, 0x01) or 0xD0 <= mk <= 0xD7:
+                i += 2; continue
+            n = b[i + 2] << 8 | b[i + 3]
+            if mk in (0xC0, 0xC1, 0xC2):
+                return (b[i + 7] << 8 | b[i + 8], b[i + 5] << 8 | b[i + 6])
+            i += 2 + n
+        sys.exit('pages: covers/og.jpg: no frame header found')
+    w, h = jpeg_size(b)
+    if (w, h) != (1200, 630):
+        sys.exit('pages: covers/og.jpg is %dx%d, not 1200x630' % (w, h))
+    if len(b) > 300 * 1024:
+        sys.exit('pages: covers/og.jpg is %d bytes; some chat apps skip a preview picture over about 300 KB' % len(b))
+    if not site_url:
+        sys.exit('pages: the link preview needs the site\'s address, and the origin remote is not a github.com repository')
+    premise = re.findall(r'<p class="premise" id="opening-premise">([^<]+)</p>', page)
+    if len(premise) != 1:
+        sys.exit('pages: the Opening\'s premise could not be read from preview.html for the link preview')
+    desc = html.escape(html.unescape(premise[0]), quote=True)
+    tags = ''.join([
+        '<meta name="description" content="%s">' % desc,
+        '<meta property="og:type" content="website">',
+        '<meta property="og:title" content="After You">',
+        '<meta property="og:description" content="%s">' % desc,
+        '<meta property="og:url" content="%s">' % site_url,
+        '<meta property="og:image" content="%scovers/og.jpg">' % site_url,
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta property="og:image:alt" content="A pen drawing of a river valley at harvest">',
+        '<meta name="twitter:card" content="summary_large_image">',
+    ])
+    index = os.path.join(site, 'index.html')
+    doc = open(index, encoding='utf-8').read()
+    if doc.count('</head>') != 1:
+        sys.exit('pages: preview.html does not have exactly one </head> to put the link preview\'s tags before')
+    open(index, 'w', encoding='utf-8').write(doc.replace('</head>', tags + '</head>'))
+    os.makedirs(os.path.join(site, 'covers'), exist_ok=True)
+    shutil.copyfile(og, os.path.join(site, 'covers', 'og.jpg'))
 PY
 : > "$TMP/site/.nojekyll"
 printf '%s %s\n' "$TAG" "$COMMIT" > "$TMP/site/version.txt"
@@ -182,8 +251,9 @@ fi
 
 MSG="Site: $TAG ($COMMIT)
 
-Built by tools/pages.sh from tag $TAG: its preview.html as index.html,
-the files that page loads, .nojekyll and version.txt.
+Built by tools/pages.sh from tag $TAG: its preview.html as index.html
+(with the link preview's tags when the tag has covers/og.jpg), the files
+that page loads, .nojekyll and version.txt.
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 if [ -n "$PARENT" ]; then NEW=$(git commit-tree "$TREE" -p "$PARENT" -m "$MSG"); else NEW=$(git commit-tree "$TREE" -m "$MSG"); fi

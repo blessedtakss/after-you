@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cover stencil</title>
+<!--
+  Turns a black-ink drawing on white (a cover picture from docs/covers/PROMPTS.md) into what the page uses.
+
+  A cover (valley, banks, watch, bridges, saltmarket): the drawing is cut to 3:1 from its middle, scaled to
+  1440x480, and turned into a stencil: every pixel black, with the ink as opacity (white paper becomes
+  fully clear). It is saved as covers/<place>.webp, and the page paints it in --ink-soft through a CSS mask,
+  so one file serves the light and the dark sheet.
+
+  The link preview (og): the drawing is cut to 40:21, scaled to 1200x630 and flattened onto the light
+  sheet (the paper, its grid, the drawing in the light --ink-soft), saved as covers/og.jpg. Chat apps and
+  social sites cannot follow dark mode, so it is light only.
+
+  Open it from a local server in the game folder (the README's python3 -m http.server, for example):
+    http://localhost:<port>/tools/stencil.html
+  and choose a PNG, or give ?src=<address>&place=<key> to run at once. Chrome or the app's own browser is
+  needed to write WebP (Safari's canvas writes PNG only, and the page says so).
+
+  For scripts: await stencilRun({src, name, place, white, black, gamma, feather, sideFade, bottomFade, levels,
+  targetKB, capKB})
+  returns the numbers; a setting left out is taken from the controls, and every setting used is written
+  back into them, so the controls always show the run on screen. The file itself is in stencilOut.base64
+  (stencilChunk(i, n) hands it out in pieces). Only the newest run is shown and kept: an older one that
+  finishes later comes back marked superseded. Nothing here is loaded by the game.
+-->
+<style>
+:root {
+  --paper: #F2F5F7; --grid: #E0E7ED; --ink: #1C2A3A; --ink-soft: #536579; --rule: #B4C1CE;
+  --d-paper: #18222F; --d-grid: #1F2B3A; --d-ink-soft: #A3B4C6;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: #fff; color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 24px 0 8px; }
+p { margin: 0 0 8px; max-width: 46rem; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin: 12px 0; }
+.controls label { display: grid; gap: 2px; font-size: 12px; color: var(--ink-soft); }
+.controls input[type=number] { width: 6.5em; }
+.controls input, .controls select, .controls button { font: inherit; }
+button { padding: 4px 12px; }
+#status { min-height: 1.45em; font-weight: 600; }
+#status.bad { color: #9C3A2C; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td, th { padding: 2px 12px 2px 0; text-align: left; vertical-align: top; }
+td.warn { color: #9C3A2C; font-weight: 600; }
+.full { position: relative; max-width: 100%; width: 960px; border: 1px solid var(--rule); background: #fff; }
+.full canvas { display: block; width: 100%; height: auto; }
+.guide { position: absolute; border: 1px dashed; pointer-events: none; }
+.g-52 { left: 8.333%; right: 8.333%; top: 0; bottom: 0; border-color: #1C5F8E; }
+.g-41 { left: 0; right: 0; top: 12.5%; bottom: 12.5%; border-color: #33652A; }
+.g-safe { left: 8.5%; right: 8.5%; top: 20%; bottom: 20%; border-color: #9C3A2C; }
+.legend span { display: inline-block; margin-right: 14px; font-size: 12px; }
+.legend i { display: inline-block; width: 18px; border-top: 2px dashed; vertical-align: middle; margin-right: 4px; }
+.sheets { display: flex; flex-wrap: wrap; gap: 16px; }
+.sheet { padding: 16px; display: grid; gap: 12px; justify-items: start; border-radius: 4px;
+  background-image: linear-gradient(var(--g) 1px, transparent 1px), linear-gradient(90deg, var(--g) 1px, transparent 1px);
+  background-size: 48px 48px; }
+.sheet.light { background-color: var(--paper); --g: var(--grid); --k: var(--ink-soft); color: var(--ink); }
+.sheet.dark { background-color: var(--d-paper); --g: var(--d-grid); --k: var(--d-ink-soft); color: #E4EBF2; }
+.sheet small { font-size: 11px; opacity: 0.8; }
+.cover { background: var(--k); -webkit-mask: var(--m) center / cover no-repeat; mask: var(--m) center / cover no-repeat; }
+.w608 { width: 608px; max-width: 100%; }
+.w343 { width: 343px; max-width: 100%; }
+.r31 { aspect-ratio: 3 / 1; } .r52 { aspect-ratio: 5 / 2; } .r41 { aspect-ratio: 4 / 1; }
+.og img { display: block; width: 600px; max-width: 100%; border: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<h1>Cover stencil</h1>
+<p>Choose a cover drawing (a black-ink PNG from Midjourney), say which place it is for, and press Make. The stencil is shown as the page will show it, on the light and the dark sheet, at the laptop width and cropped for a phone and a short screen. Save puts the file in your downloads; it belongs in <code>covers/</code> under the name shown.</p>
+
+<div class="controls">
+  <label>Drawing <input type="file" id="file" accept="image/png,image/jpeg,image/webp"></label>
+  <label>For <select id="place">
+    <option value="valley">valley</option><option value="banks">banks</option><option value="watch">watch (the Border)</option>
+    <option value="bridges">bridges</option><option value="saltmarket">saltmarket</option><option value="og">og (link preview)</option>
+  </select></label>
+  <label>White point <input type="number" id="white" min="128" max="255" step="1" value="235"></label>
+  <label>Black point <input type="number" id="black" min="0" max="200" step="1" value="70"></label>
+  <label>Gamma (above 1 darkens greys) <input type="number" id="gamma" min="0.4" max="3" step="0.05" value="1"></label>
+  <label>Edge fade, % of each side <input type="number" id="feather" min="0" max="20" step="0.5" value="4"></label>
+  <label>Sides fade at least, % <input type="number" id="side-fade" min="0" max="50" step="0.5" value="0"></label>
+  <label>Bottom fades at least, % <input type="number" id="bottom-fade" min="0" max="50" step="0.5" value="0"></label>
+  <label>Ink levels (0 = all) <input type="number" id="levels" min="0" max="64" step="1" value="0"></label>
+  <label>Aim, KB <input type="number" id="target" min="5" max="400" step="1" value="50"></label>
+  <label>Cap, KB <input type="number" id="cap" min="5" max="800" step="1" value="80"></label>
+  <button type="button" id="make">Make</button>
+  <a id="save" hidden>Save</a>
+</div>
+<div id="status" role="status"></div>
+
+<div id="out" hidden>
+  <h2>Numbers</h2>
+  <table id="numbers"></table>
+
+  <h2>The whole picture, with the crops</h2>
+  <div class="legend"><span><i style="border-color:#1C5F8E"></i>phone (5:2)</span><span><i style="border-color:#33652A"></i>short laptop screen (4:1)</span><span><i style="border-color:#9C3A2C"></i>safe area (middle 83% by 60%)</span></div>
+  <div class="full"><canvas id="full"></canvas><div class="guide g-52"></div><div class="guide g-41"></div><div class="guide g-safe"></div></div>
+
+  <div id="as-page">
+    <h2>As the page will show it</h2>
+    <div class="sheets">
+      <div class="sheet light">
+        <small>laptop, 3:1 at 608 px</small><div class="cover w608 r31"></div>
+        <small>short screen, 4:1 at 608 px</small><div class="cover w608 r41"></div>
+        <small>phone, 5:2 at 343 px</small><div class="cover w343 r52"></div>
+      </div>
+      <div class="sheet dark">
+        <small>laptop, 3:1 at 608 px</small><div class="cover w608 r31"></div>
+        <small>short screen, 4:1 at 608 px</small><div class="cover w608 r41"></div>
+        <small>phone, 5:2 at 343 px</small><div class="cover w343 r52"></div>
+      </div>
+    </div>
+  </div>
+  <div id="as-og" class="og" hidden>
+    <h2>The link preview, at half size</h2>
+    <img id="og-img" alt="The link preview">
+  </div>
+</div>
+
+<script>
+'use strict';
+(function () {
+  var SIZE = { cover: [1440, 480], og: [1200, 630] };
+  var LIGHT = { paper: '#F2F5F7', grid: '#E0E7ED', ink: '#536579' };
+  var KEYS = ['valley', 'banks', 'watch', 'bridges', 'saltmarket', 'og'];
+  // sideFade and bottomFade widen the fade of the two sides or of the bottom edge (a drawing that stops in a straight
+  // cut there thins out instead); each is at least the edge fade, so 0 leaves that edge as the others
+  var DEFAULTS = { white: 235, black: 70, gamma: 1, feather: 4, sideFade: 0, bottomFade: 0, levels: 0, targetKB: 50, capKB: 80 };
+  var RANGE = { white: [1, 255], black: [0, 254], gamma: [0.05, 10], feather: [0, 50], sideFade: [0, 50], bottomFade: [0, 50], levels: [0, 256], targetKB: [1, 10000], capKB: [1, 10000] };
+  var CONTROL = { place: 'place', white: 'white', black: 'black', gamma: 'gamma', feather: 'feather', sideFade: 'side-fade', bottomFade: 'bottom-fade',
+    levels: 'levels', targetKB: 'target', capKB: 'cap' };
+  var lastUrl = null;      // the file on screen (a blob: address), for the previews and the Save link
+  var source = null;       // { url, name }: the drawing the next Make uses
+  var runNo = 0;           // only the newest run is shown and kept
+  var $ = function (id) { return document.getElementById(id); };
+
+  function loadImage(src, name) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () {
+        reject(new Error('could not load the drawing ' + name + (String(src).indexOf('blob:') === 0 ? '; if the file was changed since it was chosen, choose it again' : '')));
+      };
+      img.src = src;
+    });
+  }
+
+  // the largest box of the target's shape, centred in the source
+  function fitCrop(sw, sh, tw, th) {
+    var ta = tw / th, cw, ch;
+    if (sw / sh > ta) { ch = sh; cw = sh * ta; } else { cw = sw; ch = sw / ta; }
+    return { x: (sw - cw) / 2, y: (sh - ch) / 2, w: cw, h: ch };
+  }
+
+  function canvasOf(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  // cut to the target's shape and scale to its size; large reductions go by halves so the last step filters
+  // well. Anything transparent in the source counts as white paper.
+  function resample(img, tw, th) {
+    var sw0 = img.naturalWidth || img.width, sh0 = img.naturalHeight || img.height;
+    var c = fitCrop(sw0, sh0, tw, th);
+    var src = img, sx = c.x, sy = c.y, sw = c.w, sh = c.h;
+    while (sw > tw * 2) {
+      var nw = Math.round(sw / 2), nh = Math.round(sh / 2);
+      var step = canvasOf(nw, nh), sc = step.getContext('2d');
+      sc.fillStyle = '#fff'; sc.fillRect(0, 0, nw, nh);
+      sc.imageSmoothingEnabled = true; sc.imageSmoothingQuality = 'high';
+      sc.drawImage(src, sx, sy, sw, sh, 0, 0, nw, nh);
+      src = step; sx = 0; sy = 0; sw = nw; sh = nh;
+    }
+    var out = canvasOf(tw, th), ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, tw, th);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, sx, sy, sw, sh, 0, 0, tw, th);
+    return { canvas: out, source: [sw0, sh0], crop: c };
+  }
+
+  function smooth(e0, e1, x) {
+    if (e1 <= e0) return x >= e1 ? 1 : 0;
+    var t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  // ink = how far a pixel is from the white point toward the black point, shaped by gamma, rounded to a few
+  // levels if asked, then faded over the outer band of each side (after the rounding, so the fade stays
+  // smooth). The result is black with that opacity.
+  function stencil(canvas, o) {
+    var w = canvas.width, h = canvas.height;
+    var px = canvas.getContext('2d').getImageData(0, 0, w, h), d = px.data;
+    var alpha = new Float32Array(w * h), fx = new Float32Array(w), fy = new Float32Array(h);
+    var bw = Math.max(o.feather, o.sideFade) / 100 * w, bh = o.feather / 100 * h, bb = Math.max(o.feather, o.bottomFade) / 100 * h;
+    var x, y, i, p;
+    for (x = 0; x < w; x++) fx[x] = smooth(0, bw, x + 0.5) * smooth(0, bw, w - x - 0.5);
+    for (y = 0; y < h; y++) fy[y] = smooth(0, bh, y + 0.5) * smooth(0, bb, h - y - 0.5);
+    var span = o.white - o.black, inv = 1 / o.gamma, lv = o.levels;
+    for (y = 0, i = 0, p = 0; y < h; y++) {
+      for (x = 0; x < w; x++, i++, p += 4) {
+        var L = 0.2126 * d[p] + 0.7152 * d[p + 1] + 0.0722 * d[p + 2];
+        var a = (o.white - L) / span;
+        a = a <= 0 ? 0 : a >= 1 ? 1 : Math.pow(a, inv);
+        if (lv >= 2) a = Math.round(a * (lv - 1)) / (lv - 1);
+        a *= fx[x] * fy[y];
+        alpha[i] = a;
+        d[p] = 0; d[p + 1] = 0; d[p + 2] = 0; d[p + 3] = Math.round(a * 255);
+      }
+    }
+    var out = canvasOf(w, h);
+    out.getContext('2d').putImageData(px, 0, 0);
+    return { canvas: out, alpha: alpha };
+  }
+
+  // how much ink; how much of it lies outside the part every crop keeps (a cover: the middle 83% by 60%;
+  // the link preview: the middle square, which is all a square thumbnail shows); the most ink at the very
+  // edge; and how many 12 px squares are nearly solid (each one is a slab of colour on the page)
+  function measure(alpha, w, h, mode) {
+    var total = 0, outside = 0, edge = 0, x, y, a, x0, x1, y0, y1;
+    if (mode === 'og') { x0 = (w - h) / 2; x1 = (w + h) / 2; y0 = 0; y1 = h; }
+    else { x0 = w * 0.085; x1 = w * 0.915; y0 = h * 0.2; y1 = h * 0.8; }
+    var eb = Math.max(1, Math.round(h * 0.01));
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++) {
+        a = alpha[y * w + x]; total += a;
+        if (x < x0 || x >= x1 || y < y0 || y >= y1) outside += a;
+        if ((x < eb || y < eb || x >= w - eb || y >= h - eb) && a > edge) edge = a;
+      }
+    }
+    var B = 12, solid = 0, blocks = 0, bx, by, s, xx, yy;
+    for (by = 0; by + B <= h; by += B) {
+      for (bx = 0; bx + B <= w; bx += B) {
+        s = 0;
+        for (yy = by; yy < by + B; yy++) for (xx = bx; xx < bx + B; xx++) s += alpha[yy * w + xx];
+        blocks++;
+        if (s / (B * B) > 0.85) solid++;
+      }
+    }
+    return { ink: total / (w * h), outside: total ? outside / total : 0, edgeMax: edge, solidSquares: solid, squares: blocks };
+  }
+
+  function toBlob(canvas, type, q) {
+    return new Promise(function (resolve) { canvas.toBlob(resolve, type, q); });
+  }
+
+  // the best quality at or under the aim; failing that the best under the cap; failing that the smallest.
+  // (Chromium keeps a WebP's alpha lossless at every quality, so for a stencil the lossy sizes are all
+  // alike and far below the lossless one; only the ink settings make the file smaller.)
+  async function encodeCover(canvas, targetKB, capKB) {
+    var qs = [1, 0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5], tries = [], b, k;
+    for (k = 0; k < qs.length; k++) {
+      b = await toBlob(canvas, 'image/webp', qs[k]);
+      if (!b || b.type !== 'image/webp') throw new Error('this browser cannot write WebP: open the tool in Chrome or in the browser pane of the app');
+      tries.push({ q: qs[k], blob: b });
+    }
+    var pick = null;
+    for (k = 0; k < tries.length && !pick; k++) if (tries[k].blob.size <= targetKB * 1024) pick = tries[k];
+    for (k = 0; k < tries.length && !pick; k++) if (tries[k].blob.size <= capKB * 1024) pick = tries[k];
+    if (!pick) pick = tries.reduce(function (m, t) { return t.blob.size < m.blob.size ? t : m; });
+    return { blob: pick.blob, q: pick.q, tries: tries.map(function (t) { return { q: t.q, bytes: t.blob.size }; }) };
+  }
+
+  function flattenOg(stencilCanvas) {
+    var w = stencilCanvas.width, h = stencilCanvas.height, c = canvasOf(w, h), x = c.getContext('2d'), g = 48, gx, gy;
+    x.fillStyle = LIGHT.paper; x.fillRect(0, 0, w, h);
+    x.fillStyle = LIGHT.grid;
+    for (gx = Math.round((w % g) / 2); gx < w; gx += g) x.fillRect(gx, 0, 1, h);
+    for (gy = Math.round((h % g) / 2); gy < h; gy += g) x.fillRect(0, gy, w, 1);
+    var ink = canvasOf(w, h), ix = ink.getContext('2d');
+    ix.drawImage(stencilCanvas, 0, 0);
+    ix.globalCompositeOperation = 'source-in';
+    ix.fillStyle = LIGHT.ink; ix.fillRect(0, 0, w, h);
+    x.drawImage(ink, 0, 0);
+    return c;
+  }
+
+  function base64Of(blob) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result).split(',')[1]); };
+      r.onerror = function () { reject(new Error('could not read the finished file')); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  // every setting checked and made a number; a bad one stops the run with its name, before anything is made
+  function options(o) {
+    var r = {}, k, v;
+    o = o || {};
+    for (k in DEFAULTS) {
+      v = (o[k] != null && o[k] !== '') ? Number(o[k]) : DEFAULTS[k];
+      if (!Number.isFinite(v)) throw new Error(k + ' must be a number (it was "' + String(o[k]).slice(0, 20) + '")');
+      if (v < RANGE[k][0] || v > RANGE[k][1]) throw new Error(k + ' must be from ' + RANGE[k][0] + ' to ' + RANGE[k][1] + ' (it was ' + v + ')');
+      r[k] = v;
+    }
+    r.place = o.place || 'valley';
+    if (KEYS.indexOf(r.place) < 0) throw new Error('unknown place: ' + r.place);
+    if (!(r.white > r.black)) throw new Error('the white point must be above the black point');
+    if (r.levels === 1 || r.levels !== Math.floor(r.levels)) throw new Error('ink levels must be 0 (all of them) or a whole number from 2');
+    return r;
+  }
+
+  function fromControls() { var o = {}, k; for (k in CONTROL) o[k] = $(CONTROL[k]).value; return o; }
+  function toControls(o) { var k; for (k in CONTROL) $(CONTROL[k]).value = String(o[k]); }
+
+  function nameOf(src) {
+    var s = String(src);
+    if (s.indexOf('data:') === 0) return 'a drawing given as data';
+    var path = s.split('#')[0].split('?')[0], last = path.slice(path.lastIndexOf('/') + 1);
+    try { last = decodeURIComponent(last); } catch (e) { /* keep it as written */ }
+    return last || s.slice(0, 60);
+  }
+
+  async function run(src, name, o, current) {
+    var mode = o.place === 'og' ? 'og' : 'cover', size = SIZE[mode];
+    var img = await loadImage(src, name);
+    var rs = resample(img, size[0], size[1]);
+    var st = stencil(rs.canvas, o);
+    var m = measure(st.alpha, size[0], size[1], mode);
+    var enc, file;
+    if (mode === 'cover') {
+      enc = await encodeCover(st.canvas, o.targetKB, o.capKB);
+      file = o.place + '.webp';
+    } else {
+      // JPEG: the flattened picture has no transparency, and a dense drawing as PNG can pass the 300 KB or so
+      // above which some chat apps are reported to skip a link preview's picture
+      var jpg = await toBlob(flattenOg(st.canvas), 'image/jpeg', 0.92);
+      if (!jpg || jpg.type !== 'image/jpeg') throw new Error('this browser could not write the JPEG');
+      enc = { blob: jpg, q: 0.92, tries: [{ q: 0.92, bytes: jpg.size }] };
+      file = 'og.jpg';
+    }
+    var result = {
+      place: o.place, mode: mode, from: name, file: 'covers/' + file, type: enc.blob.type, bytes: enc.blob.size, quality: enc.q,
+      tries: enc.tries, width: size[0], height: size[1], source: rs.source,
+      cropped: { x: Math.round(rs.crop.x), y: Math.round(rs.crop.y), w: Math.round(rs.crop.w), h: Math.round(rs.crop.h) },
+      upscaled: rs.crop.w < size[0] - 0.5,
+      overAim: mode === 'cover' && enc.blob.size > o.targetKB * 1024,
+      overCap: mode === 'cover' && enc.blob.size > o.capKB * 1024,
+      settings: { white: o.white, black: o.black, gamma: o.gamma, feather: o.feather, sideFade: o.sideFade, bottomFade: o.bottomFade, levels: o.levels, targetKB: o.targetKB, capKB: o.capKB },
+      ink: +m.ink.toFixed(4), inkOutside: +m.outside.toFixed(4), edgeMax: +m.edgeMax.toFixed(4),
+      solidSquares: m.solidSquares, squares: m.squares
+    };
+    var b64 = await base64Of(enc.blob);
+    if (!current()) { result.superseded = true; return result; }
+    window.stencilOut = { result: result, blob: enc.blob, base64: b64 };
+    show(result, st.canvas, enc.blob);
+    return result;
+  }
+
+  function row(name, value, warn) {
+    var tr = document.createElement('tr'), th = document.createElement('th'), td = document.createElement('td');
+    th.textContent = name; td.textContent = value; if (warn) td.className = 'warn';
+    tr.appendChild(th); tr.appendChild(td); return tr;
+  }
+
+  function show(r, stencilCanvas, blob) {
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(blob);
+    var isOg = r.mode === 'og', s = r.settings, kb = function (n) { return (n / 1024).toFixed(1) + ' KB'; };
+    var t = $('numbers'); t.textContent = '';
+    t.appendChild(row('File', r.file + ' (' + r.type + '), from ' + r.from));
+    t.appendChild(row('Settings', 'white point ' + s.white + ', black point ' + s.black + ', gamma ' + s.gamma + ', edge fade ' + s.feather + '%' +
+      (s.sideFade > s.feather ? ', sides ' + s.sideFade + '%' : '') + (s.bottomFade > s.feather ? ', bottom ' + s.bottomFade + '%' : '') + ', ink levels ' +
+      (s.levels ? s.levels : 'all') + (isOg ? '' : ', aim ' + s.targetKB + ' KB, cap ' + s.capKB + ' KB')));
+    if (isOg) t.appendChild(row('Size', kb(r.bytes) + ' as JPEG at quality ' + r.quality + (r.bytes > 300 * 1024 ? ': over 300 KB, which some chat apps are reported to skip' : ''), r.bytes > 300 * 1024));
+    else t.appendChild(row('Size', kb(r.bytes) + (r.quality != null ? ' at quality ' + r.quality + (r.quality === 1 ? ' (lossless)' : '') : '') +
+      (r.overCap ? ': over the cap; lower the white point, raise the black point or set a few ink levels' : r.overAim ? ': over the aim, under the cap' : ''), r.overCap));
+    t.appendChild(row('Drawing', r.source[0] + ' x ' + r.source[1] + ', cut to ' + r.cropped.w + ' x ' + r.cropped.h + ' from ' + r.cropped.x + ', ' + r.cropped.y +
+      ', scaled to ' + r.width + ' x ' + r.height + (r.upscaled ? ': the cut is smaller than that, so it is enlarged and will look soft' : ''), r.upscaled));
+    t.appendChild(row('Ink', (r.ink * 100).toFixed(1) + '% of the area'));
+    if (isOg) t.appendChild(row('Ink outside the middle square', (r.inkOutside * 100).toFixed(1) + '% of the ink (a square thumbnail shows only the middle square)'));
+    else t.appendChild(row('Ink outside the safe area', (r.inkOutside * 100).toFixed(1) + '% of the ink' + (r.inkOutside > 0.25 ? ': much of the drawing will be cut on a phone or a short screen' : ''), r.inkOutside > 0.25));
+    t.appendChild(row('Ink at the very edge', (r.edgeMax * 100).toFixed(1) + '%' + (r.edgeMax > 0.05 ? ': the drawing reaches the edge' : ''), r.edgeMax > 0.05));
+    t.appendChild(row('Nearly solid squares', r.solidSquares + ' of ' + r.squares + (r.solidSquares > 2 ? ': solid black areas will show as slabs of colour' : ''), r.solidSquares > 2));
+    if (!isOg) t.appendChild(row('Tried', r.tries.map(function (x) { return 'q' + x.q + ' ' + kb(x.bytes); }).join(', ')));
+
+    var full = $('full');
+    full.width = stencilCanvas.width; full.height = stencilCanvas.height;
+    var fx = full.getContext('2d');
+    fx.fillStyle = '#fff'; fx.fillRect(0, 0, full.width, full.height);
+    fx.drawImage(stencilCanvas, 0, 0);
+
+    $('as-page').hidden = isOg; $('as-og').hidden = !isOg;
+    document.querySelectorAll('.g-52, .g-41, .g-safe').forEach(function (g) { g.hidden = isOg; });
+    document.querySelector('.legend').hidden = isOg;
+    if (isOg) $('og-img').src = lastUrl;
+    else document.querySelectorAll('.cover').forEach(function (c) { c.style.setProperty('--m', 'url("' + lastUrl + '")'); });
+
+    var a = $('save');
+    a.href = lastUrl; a.download = r.file.split('/').pop(); a.textContent = 'Save ' + a.download; a.hidden = false;
+    $('out').hidden = false;
+  }
+
+  function status(text, bad) { var s = $('status'); s.textContent = text; s.className = bad ? 'bad' : ''; }
+
+  async function runAndReport(src, name, raw) {
+    var mine = ++runNo, current = function () { return mine === runNo; };
+    try {
+      var o = options(raw);
+      toControls(o);
+      status('Working on ' + name + '...');
+      var r = await run(src, name, o, current);
+      if (current()) status('Made ' + r.file + ' from ' + name + ', ' + (r.bytes / 1024).toFixed(1) + ' KB' + (r.overCap ? ', over the cap.' : '.'), r.overCap);
+      return r;
+    } catch (e) {
+      if (current()) status(String(e && e.message || e), true);
+      throw e;
+    }
+  }
+
+  function useSource(url, name) {
+    if (source && source.url !== url && source.url.indexOf('blob:') === 0) URL.revokeObjectURL(source.url);
+    source = { url: url, name: name };
+  }
+
+  // a chosen file becomes the drawing for every Make until another is chosen or a script gives one; the
+  // input is emptied at once, so choosing the same file again (say after removing a mark from it) runs again
+  $('file').addEventListener('change', function () {
+    var f = $('file').files[0];
+    if (!f) return;
+    useSource(URL.createObjectURL(f), f.name);
+    $('file').value = '';
+    runAndReport(source.url, source.name, fromControls()).catch(function () {});
+  });
+  $('make').addEventListener('click', function () {
+    if (!source) { status('Choose a drawing first.', true); return; }
+    runAndReport(source.url, source.name, fromControls()).catch(function () {});
+  });
+
+  window.stencilRun = function (o) {
+    o = o || {};
+    if (!o.src) return Promise.reject(new Error('stencilRun needs a src'));
+    var raw = fromControls(), k;
+    for (k in CONTROL) if (o[k] != null) raw[k] = o[k];
+    useSource(o.src, o.name || nameOf(o.src));
+    return runAndReport(source.url, source.name, raw);
+  };
+  window.stencilChunk = function (i, n) { return window.stencilOut ? window.stencilOut.base64.slice(i * n, (i + 1) * n) : ''; };
+
+  var q = new URLSearchParams(location.search);
+  if (q.get('src')) {
+    var o = { src: q.get('src') }, k;
+    for (k in CONTROL) if (q.get(k) != null) o[k] = q.get(k);
+    window.stencilRun(o).catch(function () {});
+  }
+})();
+</script>
+</body>
+</html>
