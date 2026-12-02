@@ -561,7 +561,7 @@ var TRACKS = {        // one instrumental per place, or null; src relative, unde
 
 **Hosting**
 - **Pages:** tools/pages.sh copies only what preview.html names (pages.sh:52-67). It gains a rule to copy each registered `music/` src and to abort if one is missing.
-- **Artifact:** music goes into the publish `files` map as `audio/mpeg`. This is untested (Q9). **As built:** the files are AAC in `.m4a`, so the type is `audio/mp4`; still untested.
+- **Artifact:** music goes into the publish `files` map as `audio/mpeg`. This is untested (Q9). **As built:** the files are AAC in `.m4a`, so the type is `audio/mp4`. Tried at v0.5.0 (2026-12-02): the artifact host serves no `.m4a` (for sound it takes `.mp3`, `.wav`, `.ogg`, `.mp4`, `.webm`), so the claude.ai link carries the page without the music file and plays none; music plays on Pages only ([music/PROMPTS.md](../music/PROMPTS.md) has the record).
 
 **Brief for the owner's Suno tracks**
 - Instrumental, 90-150 s, with a quiet start and a natural ending.
@@ -906,7 +906,7 @@ After stage a, WP-M, WP-S and WP-C own disjoint files. In index.html:
 6. **Reveal speed.** A figure crosses about 90 px in 280 ms. If it reads as a streak, raise LINE, at most to 400 ms.
 7. **Safari and WAAPI on SVG.** Test stroke-dash and transform-box first. Fallbacks: opacity-only lines and a translated gate.
 8. **Audio in the claude.ai frame is untested.** Stage a runs the beep test. If the context stays suspended, show no button there.
-9. **`audio/mpeg` through the artifact `files` map is untested.** Test with a 1 s silent file. If it is refused, music plays on Pages only and fails quietly elsewhere. **As built:** the type to test is `audio/mp4` (4.7); still untested.
+9. **`audio/mpeg` through the artifact `files` map is untested.** Test with a 1 s silent file. If it is refused, music plays on Pages only and fails quietly elsewhere. **As built:** the type to test was `audio/mp4` (4.7). Tried at v0.5.0 without the small test first: refused as `audio/mp4`, and the same file declared `video/mp4` made the whole artifact fail to load until it was taken out. Music plays on Pages only.
 10. **Afterwards jank under `pump`.** Stepped light and 16 tweens or fewer should be fine. Leave the budget line (page-smoke.js:1574) alone unless a phone trace shows jank.
 11. **Fatigue.** The owner hears two whole Lives before tuning levels.
 12. **Laptop room.** If the autoplayer shows any height change on the 1280x800 day, move the day anchor into `#map-bar`.

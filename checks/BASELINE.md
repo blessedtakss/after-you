@@ -18,6 +18,8 @@ What is new or has moved in this release:
 
 Seen in a real browser before the release (the Claude app's own browser pane, built on Chromium, on the local preview): with sound on in the valley the page asked for `music/valley.m4a` once, about half a minute after the Sound button, played it with no error (141.65 s long as the browser reads it) and kept it playing from the Opening into day 1; the output peaked at about -21 dBFS with the bed and the music together. Not seen before the release: Safari, a phone, a slow connection, and the piece inside the claude.ai frame.
 
+Seen after the release: the web address serves v0.5.0 (`version.txt` names the tag and commit 7242c84), with `music/valley.m4a` byte for byte the tagged file, sent as `audio/mp4` and answering part-of-file requests; in the same browser the page there asked for it once, about half a minute after the Sound button, and played it with no error. The claude.ai link's host serves no `.m4a`, so that link carries v0.5.0 without the music file: the page loads and plays as before, the Sound button works, and no music comes.
+
 ## v0.4.0: the cover drawings
 
 Measured on 29 November 2026 with `checks/run-all.sh v0.3.0` on the working tree that was then committed and tagged v0.4.0 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (15 of 15 checks, against v0.3.0, 477 s)`.
