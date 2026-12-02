@@ -9,14 +9,15 @@
 
   python3 -I tools/music.py make DOWNLOAD.wav PLACE [--start S] [--end S] [--lufs -16] [--peak -1]
                                                     [--fade-in 0.5] [--fade-out 5]
-      music/src/PLACE-edit.wav and music/PLACE.m4a from the download:
+      music/src/PLACE-edit.wav and music/PLACE.mp4 from the download:
         the start cut to just before the first sound (or at --start, in seconds of the download),
         the end cut just after the last sound (or at --end), and never more than 148 s kept,
         a fade in and a fade out to true silence,
         one fixed gain, so that the piece measures --lufs with its true peak at --peak or below
         (when the peak would pass the limit the gain stops there, and a line near the end says so),
-        then AAC at a constant 160 kbps (the encoding can move the peak a little: the .m4a's own
-        loudness and true peak are printed too).
+        then AAC at a constant 160 kbps in an MP4 file (the encoding can move the peak a little: the
+        .mp4's own loudness and true peak are printed too). The file is named .mp4, not .m4a, because
+        the claude.ai host that also serves the game takes .mp4 files and not .m4a.
       Nothing else is done to the sound: no equalising, no compression, no noise reduction. The download is
       only read. The result carries none of its tags. The two files already in place are replaced only
       when both new ones have been made.
@@ -244,7 +245,7 @@ def make(src, place, start, end, lufs, peak, fade_in, fade_out):
     if not os.path.isfile(src):
         die('no such file: ' + src)
     edit = os.path.join(ROOT, 'music', 'src', place + '-edit.wav')
-    out = os.path.join(ROOT, 'music', place + '.m4a')
+    out = os.path.join(ROOT, 'music', place + '.mp4')
     os.makedirs(os.path.dirname(edit), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         rate, code, a = read_plain(plain_copy(src, tmp, 'plain.wav'))
@@ -316,11 +317,11 @@ def make(src, place, start, end, lufs, peak, fade_in, fade_out):
         if clipped:
             die('%d samples would clip at this gain; ask for a lower --peak' % clipped)
         made = os.path.join(tmp, place + '-edit.wav')    # both files are made aside and put in place together,
-        enc = os.path.join(tmp, place + '.m4a')          # so a step that fails leaves the old pair as it was
+        enc = os.path.join(tmp, place + '.mp4')          # so a step that fails leaves the old pair as it was
         write_plain(made, rate, o)
         del o
         m1 = loudness(made, tmp)
-        run(['afconvert', '-f', 'm4af', '-d', 'aac', '-b', str(BITRATE), '-s', '0', made, enc])
+        run(['afconvert', '-f', 'mp4f', '-d', 'aac', '-b', str(BITRATE), '-s', '0', made, enc])
         m2 = loudness(enc, tmp)
         d = info(enc)
         shutil.copyfile(made, edit)
@@ -339,7 +340,7 @@ def make(src, place, start, end, lufs, peak, fade_in, fade_out):
     if held:
         print('  the true peak limit of %g dBTP held the gain: the piece is %.2f dB under %g LUFS' % (peak, lufs - m1['lufs'], lufs))
     g = -32.0 - m2['lufs']
-    print('  to register in sound.js: %s: { src: \'music/%s.m4a\'%s }   (played at %.1f LUFS before the master)'
+    print('  to register in sound.js: %s: { src: \'music/%s.mp4\'%s }   (played at %.1f LUFS before the master)'
           % (place, place, '' if abs(g + 16.0) <= 0.5 else ', gainDb: %.1f' % min(0.0, round(g * 2) / 2.0),
              m2['lufs'] + (-16.0 if abs(g + 16.0) <= 0.5 else min(0.0, round(g * 2) / 2.0))))
 

@@ -150,7 +150,7 @@ The page map was written on 23 November, before the places were designed; the si
 
 | Document | What it is | Written |
 |---|---|---|
-| [music/PROMPTS.md](music/PROMPTS.md) | The optional music, one instrumental piece per place: how the slot in `sound.js` plays it, what it must not do (judge, tell luck from choice, or be mistaken for a cue), the Suno v6 settings, the five prompts with each key matched to the place's cue notes (the Saltmarket's dulcimer moved to an optional second try, and the Bridges' guitar kept to a low strum), how to choose among the results, Suno's terms, and the steps after download (measured and converted to AAC `.m4a` with macOS's own tools). Its "What was made" section records the valley's piece: how worded prompts failed, the score written instead and performed by Suno, the take kept, what was measured and what was done to it. | 2026-12-01, the record added 2026-12-02 |
+| [music/PROMPTS.md](music/PROMPTS.md) | The optional music, one instrumental piece per place: how the slot in `sound.js` plays it, what it must not do (judge, tell luck from choice, or be mistaken for a cue), the Suno v6 settings, the five prompts with each key matched to the place's cue notes (the Saltmarket's dulcimer moved to an optional second try, and the Bridges' guitar kept to a low strum), how to choose among the results, Suno's terms, and the steps after download (measured and converted to AAC with macOS's own tools; the file has been named `.mp4` since v0.5.1). Its "What was made" section records the valley's piece: how worded prompts failed, the score written instead and performed by Suno, the take kept, what was measured and what was done to it. | 2026-12-01, the record added 2026-12-02 |
 
 ## Where each note came from
 

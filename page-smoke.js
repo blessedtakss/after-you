@@ -1510,7 +1510,7 @@ function covers(html) {
       else if (typeof x === 'object') { if (typeof x.src === 'string') srcs.push(x.src); else Object.keys(x).forEach(function (k) { collect(x[k]); }); }
     })(listed);
     srcs.forEach(function (src) {
-      if (!/^music\/[a-z0-9-]+\.(mp3|m4a)$/.test(src)) throw new Error('a track that is not a file under music/ (sound.js, 4.7): ' + src);
+      if (!/^music\/[a-z0-9-]+\.(mp3|m4a|mp4)$/.test(src)) throw new Error('a track that is not a file under music/ (sound.js, 4.7): ' + src);
       hooks++;
     });
   })();

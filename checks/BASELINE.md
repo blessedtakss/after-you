@@ -2,6 +2,20 @@
 
 What the checks gave on each release, newest first. The page check run compares against a tag itself, so these values are for reading a failure, not inputs to the run. After a new release is tagged, `checks/run-all.sh <tag>` prints the new values in its "Hashes" block.
 
+## v0.5.1: the music in an `.mp4` file
+
+Measured on 2 December 2026 with `checks/run-all.sh v0.5.0` on the working tree that was then committed and tagged v0.5.1 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (16 of 16 checks, against v0.5.0, 475 s)`. The game files that differ from v0.5.0 are `sound.js` (the slot's name rule and the valley's entry) and `page-smoke.js` (the same name rule).
+
+Every fingerprint the run compares at a ref is the same as at v0.5.0, and so the same as the tables below. What has moved:
+
+| Part | v0.5.1 |
+| --- | --- |
+| 15. The motion and the sound | `MOTION-SOUND: PASS (7 sections, 101 checks, 0 failed; motion.js boots, sound.js boots) fnv1a32 88ab78d2` (v0.5.0: `1f904458`; the log names the registered file, now `music/valley.mp4`). All 26 planted faults caught |
+| 16. The music files | `ok valley music/valley.mp4: AAC 141.6 s, 2865756 bytes; -16.01 LUFS, true peak -4.92 dBTP, range 3.0 LU, loudest 3 s +2.1 dB; gainDb -16, played at -32.0 LUFS`, then `MUSIC FILES: PASS` |
+| 1. `page-smoke.js` | `PAGE SMOKE: PASS` in 220 s; 340 page hooks found, as at v0.5.0 |
+
+Seen before the release: in the local preview the page's own server sends `music/valley.mp4` as `video/mp4`, and the browser (the Claude app's browser pane, built on Chromium) loaded it as sound and played it, muted, for three seconds without an error. On a private test page on claude.ai, opened by the owner, the piece as an `.mp4` file loaded and played inside the claude.ai frame.
+
 ## v0.5.0: the valley's music
 
 Measured on 2 December 2026 with `checks/run-all.sh v0.4.0` on the working tree that was then committed and tagged v0.5.0 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (16 of 16 checks, against v0.4.0, 476 s)`. The only game file that differs from v0.4.0 is `sound.js` (the valley's entry in `TRACKS`).

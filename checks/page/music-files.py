@@ -6,12 +6,12 @@
 sound.js is loaded in the bare jsc shell and asked for its registered music (AYSound.tracks()). Each entry must
 be one the page takes (AYSound._test.trackOk: a refused entry is never played) for a place there is (places/<key>.js).
 Each file must:
-  be named as the slot's rule has it (music/<lower-case letters, digits, dashes>.mp3 or .m4a) and be there,
+  be named as the slot's rule has it (music/<lower-case letters, digits, dashes>.mp3, .m4a or .mp4) and be there,
       a plain file and no link, in a music/ folder that is no link either;
-  be AAC or MP3 that the Mac's afinfo reads, 90 s to 150 s long (the page stops a piece at 150 s) and no
+  be AAC (in an .m4a or .mp4) or MP3 (in an .mp3) that the Mac's afinfo reads, 90 s to 150 s long (the page stops a piece at 150 s) and no
       larger than 6 MB;
-  carry no tags, by its structure: an .m4a holds only the boxes a bare sound file needs (ftyp, moov, free,
-      mdat; inside moov the track's own tables and, as the one item of its tag list, the encoder's
+  carry no tags, by its structure: an .m4a or .mp4 holds only the boxes a bare sound file needs (ftyp, moov,
+      free, mdat; inside moov the track's own tables and, at most, one item in a tag list: the encoder's
       gapless-playback note, iTunSMPB, holding hex digits only; every free box empty of all but zero
       bytes), and an .mp3 has no ID3 or APE tag block; nothing shows as a tag in
       afinfo's reading; and outside the sound itself there is no web address, maker's name or
@@ -28,7 +28,8 @@ JSC overrides the path of jsc. Python's standard library, jsc, afinfo, afconvert
 import json, os, re, struct, subprocess, sys, tempfile
 
 JSC = os.environ.get('JSC') or '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
-RULE = re.compile(r'^music/[a-z0-9-]+\.(mp3|m4a)$')
+RULE = re.compile(r'^music/[a-z0-9-]+\.(mp3|m4a|mp4)$')
+MP4_NAMES = ('.m4a', '.mp4')                              # both are MP4 files holding AAC
 MIN_S, MAX_S, MAX_BYTES = 90.0, 150.0, 6 * 1024 * 1024
 PLAYED, PLAYED_TOL, PEAK_MAX, RANGE_MAX, SHORT_MAX = -32.0, 1.0, -0.5, 6.0, 4.0
 WORDS = (b'suno', b'http', b'www.', b'c2pa', b'jumb')     # a maker, an address, content credentials
@@ -52,8 +53,8 @@ def registered():
 
 
 def outside_the_sound(path, data):
-    """The bytes of a file that are not sound: an .m4a without its mdat boxes, an .mp3's tag blocks."""
-    if path.endswith('.m4a'):
+    """The bytes of a file that are not sound: an .m4a or .mp4 without its mdat boxes, an .mp3's tag blocks."""
+    if path.endswith(MP4_NAMES):
         keep, at, n = [], 0, len(data)
         while at + 8 <= n:
             size, kind = struct.unpack('>I4s', data[at:at + 8])
@@ -86,7 +87,7 @@ PLAIN = {'': ('ftyp', 'moov', 'free', 'mdat'),            # what each holder may
 
 
 def m4a_faults(data):
-    """What an .m4a holds beyond a bare sound file: a box out of place, or a tag other than the encoder's note."""
+    """What an .m4a or .mp4 holds beyond a bare sound file: a box out of place, or a tag other than the encoder's note."""
     bad, items = [], []
 
     def walk(lo, hi, where):
@@ -173,8 +174,8 @@ def check_file(place, entry, default_gain, tmp):
         return [src + ' is not a sound file afinfo reads'], ''
     fmt, dur = fmt.group(1), float(dur.group(1))
     kind = 'AAC' if re.search(r'\baac\b', fmt) else 'MP3' if re.search(r'\.mp3\b|MPEG Layer 3', fmt) else None
-    if kind is None or (kind == 'AAC') != src.endswith('.m4a'):
-        bad.append('its sound is not the AAC of an .m4a or the MP3 of an .mp3 (' + ' '.join(fmt.split()) + ')')
+    if kind is None or (kind == 'AAC') != src.endswith(MP4_NAMES):
+        bad.append('its sound is not the AAC of an .m4a or .mp4, or the MP3 of an .mp3 (' + ' '.join(fmt.split()) + ')')
     if not MIN_S <= dur <= MAX_S:
         bad.append('it lasts %.1f s, not %.0f s to %.0f s' % (dur, MIN_S, MAX_S))
     if size > MAX_BYTES:
@@ -184,7 +185,7 @@ def check_file(place, entry, default_gain, tmp):
     if tags:
         bad.append('it carries tags: ' + ', '.join(tags))
     data = open(src, 'rb').read()
-    for fault in (m4a_faults(data) if src.endswith('.m4a') else mp3_faults(data)):
+    for fault in (m4a_faults(data) if src.endswith(MP4_NAMES) else mp3_faults(data)):
         bad.append('it holds ' + fault)
     rest = outside_the_sound(src, data)
     if rest is not None:

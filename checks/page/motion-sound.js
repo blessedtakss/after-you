@@ -1037,7 +1037,7 @@ function sectionRegistry() {                         // in copies: a test track 
   var r = run.rec, before = r.audioEls.length + r.fetch + r.xhr;
   var run2 = lifeRun(extend(spec, { sound: true })), r2 = run2.rec;
   var srcs = r2.audioSrcs.slice();
-  check(before === 0 && r2.audioEls.length === 1 && srcs.length >= 1 && srcs.every(function (s) { return /^music\/[a-z0-9-]+\.(mp3|m4a)$/.test(s); }) && !r2.fetch && !r2.xhr,
+  check(before === 0 && r2.audioEls.length === 1 && srcs.length >= 1 && srcs.every(function (s) { return /^music\/[a-z0-9-]+\.(mp3|m4a|mp4)$/.test(s); }) && !r2.fetch && !r2.xhr,
         'a test track: nothing requested with sound off; with sound on, one Audio with a relative src under music/ after the wait',
         'sound off: ' + before + ' requests; sound on: ' + r2.audioEls.length + ' Audio, srcs ' + JSON.stringify(srcs) + ', fetch ' + r2.fetch + ', XHR ' + r2.xhr);
   var r0 = lifeRun(extend(spec, { mods: { motion: MOD_SRC.motion, sound: none }, sound: true })).rec;

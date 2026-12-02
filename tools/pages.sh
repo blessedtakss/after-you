@@ -156,8 +156,8 @@ def registered_music(js):
 loaded = {os.path.normpath(r.split('?')[0].split('#')[0]) for r in refs}
 if 'sound.js' in loaded:
     for key, src in registered_music(open(os.path.join(build, 'sound.js'), encoding='utf-8').read()):
-        if not re.match(r'^music/[a-z0-9-]+\.(mp3|m4a)$', src):
-            sys.exit('pages: sound.js registers ' + src + ' for ' + key + ', which is not an .mp3 or .m4a file directly under music/')
+        if not re.match(r'^music/[a-z0-9-]+\.(mp3|m4a|mp4)$', src):
+            sys.exit('pages: sound.js registers ' + src + ' for ' + key + ', which is not an .mp3, .m4a or .mp4 file directly under music/')
         if not os.path.isfile(os.path.join(build, src)):
             sys.exit('pages: sound.js registers ' + src + ' for ' + key + ', which the tag does not have')
         os.makedirs(os.path.join(site, 'music'), exist_ok=True)
