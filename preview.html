@@ -826,6 +826,19 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
   .chron-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 }
 
+/* ---- quit ---- */
+/* A quiet way out of a Life in progress, in the day's, Leaving's and the Afterwards' own rows: back to the
+   Opening, and nothing of the Life is kept. It asks once: the first press arms it (its words change and it
+   takes a full border: shape, not colour), and a second press quits. In the day's row it keeps to the line's
+   height and stands at the row's end. */
+.quit-btn { position: relative; min-height: 0; padding: 0.2rem 0.4rem; font-size: var(--t-s); white-space: nowrap; }
+.quit-btn.is-armed { text-decoration: none; color: var(--ink); background: var(--paper-raised); border-color: var(--ink); }
+.day-title .quit-btn { align-self: center; margin-left: auto; margin-block: -0.25rem; }
+@media (pointer: coarse), (max-width: 39.99rem) {
+  .quit-btn::after { content: ""; position: absolute; inset: -0.6rem -0.25rem; }
+}
+/* ---- end quit ---- */
+
 /* ---- motion (motion.js) ---- */
 /* The two layers motion.js lays on each map (fx-air under the holdings, fx-go under the lettering): aria-hidden,
    clipped by the map's own clip, and nothing in them takes a pointer. Every colour is a token. */
@@ -886,6 +899,25 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
   .day-title .sound-btn.is-compact { width: 1.5rem; height: 1.5rem; }
   .day-title .sound-btn.is-compact::after { inset: -0.625rem; }
 }
+/* The switches for the kinds of sound (made by sound.js inside the Sound button's first click, and shown under
+   the row of actions on the Opening and in the Chronicle while sound is on): native toggles. On is shown by a
+   tick and a full border, off by no tick and a dashed border: by shape, not colour. */
+.sound-kinds { display: flex; flex-wrap: wrap; gap: 0.3rem; min-width: 0; max-width: 34rem; margin-top: -0.5rem; }   /* close under the button they belong to */
+.sound-kind {
+  appearance: none; position: relative; display: inline-flex; align-items: center; gap: 0.3rem;
+  min-height: 1.75rem; padding: 0.15rem 0.5rem; margin: 0; cursor: pointer;
+  font: 600 var(--t-xs)/1.15 var(--font-text); white-space: nowrap;
+  color: var(--ink); background: var(--paper-raised); border: 1.5px solid var(--ink-soft); border-radius: 2px;
+}
+.sound-kind:hover { border-color: var(--ink); }
+.sound-kind:focus-visible { outline: 2px solid var(--river); outline-offset: 2px; }
+.sound-kind-tick { flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sound-kind[aria-pressed="false"] { color: var(--ink-soft); background: none; border-style: dashed; border-color: var(--rule); }
+.sound-kind[aria-pressed="false"] .sound-kind-tick { visibility: hidden; }
+@media (pointer: coarse), (max-width: 39.99rem) {
+  .sound-kind { min-height: 2.25rem; }
+  .sound-kind::after { content: ""; position: absolute; inset: -0.25rem 0; }       /* 2.25rem + 0.5rem: a finger's height */
+}
 /* ---- end sound ---- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -911,6 +943,7 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
 <main class="sheet" id="app">
   <h1 class="vh" id="h-app" hidden>After You</h1>
   <span id="why-note" hidden>Marked: the first time a house does as it learned from you.</span>
+  <p class="vh" id="quit-say" aria-live="polite"></p>
 
   <section class="view" data-view="opening" aria-labelledby="h-opening">
     <div class="opening">
@@ -951,6 +984,7 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
           <h2 id="h-day" tabindex="-1" class="num">Day 1 of 12</h2>
           <span class="note" id="day-last" hidden>The last day.</span>
           <span class="sheet-no" id="day-valley"></span>
+          <button type="button" class="btn btn-quiet quit-btn" id="quit-day">Quit</button>
         </div>
         <div class="track" id="day-track" role="img"></div>
       </div>
@@ -1013,7 +1047,7 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
         <p class="small" id="leave-sub">Your heir takes the holding and does in each situation as you did.</p>
         <div class="leave-rows ways-rows" id="leaving-ways"></div>
         <p class="leave-kin" id="leaving-kin"></p>
-        <div class="actions"><button type="button" class="btn btn-primary" id="leave">Leave the valley</button></div>
+        <div class="actions"><button type="button" class="btn btn-primary" id="leave">Leave the valley</button><button type="button" class="btn btn-quiet quit-btn" id="quit-leaving">Quit</button></div>
       </div>
       <figure class="map-figure">
         <div class="map" id="map-leaving"></div>
@@ -1030,6 +1064,7 @@ h2:focus-visible, h1:focus-visible, h3:focus-visible, h4:focus-visible { outline
       <div class="afterbar-right">
         <span class="counter" id="after-season"></span>
         <button type="button" class="btn" id="skip">Skip</button>
+        <button type="button" class="btn btn-quiet quit-btn" id="quit-after">Quit</button>
       </div>
     </header>
     <div class="now" id="after-now" aria-hidden="true" hidden>

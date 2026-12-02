@@ -273,7 +273,7 @@ function newRec() {
            afterDoneAt: null, afterFutures: null, verdictSteps: 0, ctx: null, wxBad: [], nwx: 0, groupsBad: [], lastMod: 'motion', seenSet: new WeakSet() };
 }
 function isFxNode(n) { var c = n.attrs && n.attrs['class']; return !!c && /(^|\s)fx(-[\w-]+)?(\s|$)/.test(c); }
-function isBtnNode(n) { var c = n.attrs && n.attrs['class']; return !!c && /(^|\s)sound-btn(\s|$)/.test(c); }
+function isBtnNode(n) { var c = n.attrs && n.attrs['class']; return !!c && /(^|\s)(sound-btn|sound-kinds)(\s|$)/.test(c); }   // the button, and its row of switches
 function ser(n, skip) {                              // a node's markup with its own style properties, leaving out .fx (and the button)
   if (n.nodeType === 3) return n.data;
   if (skip && (isFxNode(n) || isBtnNode(n))) return '';
@@ -1059,6 +1059,142 @@ function sectionRegistry() {                         // in copies: a test track 
   });
   check(!lost.length && !hb.length, 'each piece the working sound.js registers is for a place there is, and at the Opening is heard as its entry has it' + (regd.length ? regd.map(function (k) { return '; ' + k + ' ' + REGISTERED[k] + ': ' + heardWords(REG_ENTRY[k]); }).join('') : ' (none registered)'),
         (lost.length ? 'registered for no place: ' + lost.join(', ') + (hb.length ? ' | ' : '') : '') + hb.slice(0, 3).join(' | '));
+  // the five switches for the kinds of sound
+  var kf = kindFaults(null);
+  check(!kf.bad.length, 'the five switches (background, passing sounds, clicks and bells, arrival notes, music): none before the Sound button; with sound on one row under the Opening\'s and the Chronicle\'s actions and none in a Life; each off silences its own kind alone (the bed\'s layers at nothing with the bed kept, no passing sound in 120 s, a reveal without its arrival notes or with them alone, no file asked for and a playing piece paused); what is off is kept and read at the next Sound click', kf.bad.slice(0, 3).join(' | '));
+}
+// The five switches for the kinds of sound (sound.js KINDS): none in the page before the Sound button; while sound is
+// on, one row of five under the Opening's and the Chronicle's row of actions, all on at first, and none in a day, at
+// Leaving or in the Afterwards; each switch off silences its own kind and no other; what is off is kept in the store and
+// read at the next visit's Sound click; with the music off no file is asked for. part: one of them alone (a planted fault).
+var KIND_NAMES = ['air', 'passing', 'cues', 'arrivals', 'music'], KINDS_KEY = 'after-you.sound-kinds.v1';
+function kindFaults(soundSrc, part) {
+  var out = { bad: [], setup: false }, mods = soundSrc ? { motion: MOD_SRC.motion, sound: soundSrc } : 'files';
+  function want(p) { return !part || part === p; }
+  function rows(g) { return g.document.querySelectorAll('.sound-kinds'); }
+  function sw(g, k) { return g.document.getElementById('sound-kinds-' + k); }
+  function press(run, k) { var b = sw(run.g, k); if (!b) { out.bad.push('no switch for ' + k); return false; } b.click(); processDue(run.g, run.rec); return true; }
+  function bedGains(rec) {                           // the gains of the bed's layers: what its looping noise reaches through its filters
+    var gains = [];
+    rec.voices.filter(function (v) { return v.node && v.node.loop && v.kind !== 'constant'; }).forEach(function (v) {
+      (function walk(n) { (n._out || []).forEach(function (o) { if (!o || o._name) return; if (o.type === 'gain') { if (gains.indexOf(o) < 0) gains.push(o); } else if (o.type === 'biquad') walk(o); }); })(v.node);
+    });
+    return gains;
+  }
+  function up(gains) { return gains.filter(function (gn) { return pval(gn.gain) > 0; }).length; }
+  if (want('row')) lifeRun({ place: 'valley', seed: 5, w: 1280, h: 800, mods: mods, stubs: true, drive: function (run) {
+    var g = run.g, rec = run.rec, d = g.document, row, btn;
+    function under(where) {
+      row = rows(g); btn = d.querySelector('.sound-btn');
+      if (row.length !== 1) { out.bad.push(where + ', sound on: ' + row.length + ' rows of switches'); return; }
+      row = row[0];
+      if (!btn || btn.parentNode.nextElementSibling !== row || !g.shim.displayed(row)) out.bad.push(where + ': the switches are not under the row of actions');
+      if (row.children.length !== 5) out.bad.push(where + ': ' + row.children.length + ' switches');
+      KIND_NAMES.forEach(function (k) { var b = sw(g, k); if (!b || b.parentNode !== row || b.getAttribute('type') !== 'button' || !b.textContent) out.bad.push(where + ': no switch for ' + k); });
+    }
+    function none(where) { if (rows(g).length) out.bad.push('switches in the page ' + where); }
+    seeded(g, 5);
+    playLife(run, {
+      opening: function () {
+        none('before the Sound button');
+        if (g.shim.store[KINDS_KEY] !== undefined) out.bad.push('the switches\' store written before any switch was pressed');
+        clickSound(run, 'opening'); under('the Opening');
+        KIND_NAMES.forEach(function (k) { var b = sw(g, k); if (b && b.getAttribute('aria-pressed') !== 'true') out.bad.push('the switch for ' + k + ' is not on at first'); });
+        if (!press(run, 'arrivals') || !press(run, 'music')) return;
+        if (sw(g, 'arrivals').getAttribute('aria-pressed') !== 'false' || sw(g, 'cues').getAttribute('aria-pressed') !== 'true') out.bad.push('a switch pressed does not show off, or another does');
+        if (g.shim.store[KINDS_KEY] !== 'arrivals,music') out.bad.push('two switches off, the store holds ' + JSON.stringify(g.shim.store[KINDS_KEY]) + ' (wanted "arrivals,music")');
+        press(run, 'arrivals'); press(run, 'music');
+        if (g.shim.store[KINDS_KEY] !== '') out.bad.push('all on again, the store holds ' + JSON.stringify(g.shim.store[KINDS_KEY]) + ' (wanted "")');
+        if (rec.ctxs !== 1) out.bad.push(rec.ctxs + ' AudioContexts after the switches were pressed');
+      },
+      closed: function (day) { if (day === 1) none('during a day'); },
+      after: function () { none('in the Afterwards'); },
+      chronicle: function () {
+        under('the Chronicle');
+        d.querySelector('.sound-btn').click(); processDue(g, rec);
+        none('once sound is turned off');
+      }
+    });
+    rec.errors.slice(0, 1).forEach(function (x) { out.bad.push(x); });
+  } });
+  if (want('cues')) (function () {
+    function voices(off) {                           // every cue voice from Begin to the end of day 1's reveal, with these switches off
+      var v = null;
+      lifeRun({ place: 'valley', seed: 5, w: 1280, h: 800, mods: mods, stubs: true, drive: function (run) {
+        var g = run.g, rec = run.rec, LOG;
+        seeded(g, 5); processDue(g, rec); clickSound(run, 'opening');
+        if (off.some(function (k) { return !press(run, k); })) return;
+        LOG = g.AYSound._test.record(true);
+        tap(run, 'begin'); step(run, 300); sendAll(run); step(run, 150); tap(run, 'close-day'); step(run, 3000);
+        v = [];
+        LOG.forEach(function (e) { if (e.cue !== 'bed') e.voices.forEach(function (x) { v.push(x.voice); }); });
+        v.sort();
+      } });
+      return v;
+    }
+    function isArr(x) { return x === 'arrival'; }
+    function notArr(x) { return x !== 'arrival'; }
+    var all = voices([]), noArr, noCue, neither;
+    if (!all || !all.filter(isArr).length || !all.filter(notArr).length) { out.setup = true; out.bad.push('day 1 of the valley\'s Life 5 does not sound both arrival notes and other cues (' + (all ? all.join(' ') : 'no log') + ')'); return; }
+    noArr = voices(['arrivals']); noCue = voices(['cues']); neither = voices(['arrivals', 'cues']);
+    if (!noArr || noArr.join(' ') !== all.filter(notArr).join(' ')) out.bad.push('arrival notes off: heard ' + (noArr ? noArr.join(' ') || 'nothing' : 'no log') + ' (wanted ' + all.filter(notArr).join(' ') + ')');
+    if (!noCue || noCue.join(' ') !== all.filter(isArr).join(' ')) out.bad.push('clicks and bells off: heard ' + (noCue ? noCue.join(' ') || 'nothing' : 'no log') + ' (wanted ' + all.filter(isArr).join(' ') + ')');
+    if (!neither || neither.length) out.bad.push('both off: heard ' + (neither ? neither.join(' ') : 'no log'));
+  })();
+  if (want('air')) {
+    lifeRun({ place: 'valley', seed: 5, w: 1280, h: 800, mods: mods, stubs: true, drive: function (run) {
+      var g = run.g, rec = run.rec, gains;
+      seeded(g, 5); processDue(g, rec); clickSound(run, 'opening');
+      gains = bedGains(rec);
+      if (gains.length < 2 || up(gains) !== gains.length) { out.setup = true; out.bad.push('the bed\'s layers not found sounding at the Sound button (' + up(gains) + ' of ' + gains.length + ' gains up)'); return; }
+      step(run, 1500); if (!press(run, 'air')) return; step(run, 600);
+      if (up(gains)) out.bad.push('background off: ' + up(gains) + ' of the bed\'s ' + gains.length + ' layer gains still up');
+      if (g.AYSound._test.state().bedPlace !== 'valley') out.bad.push('background off: the bed is gone (its passing sounds need it)');
+      press(run, 'air'); step(run, 600);
+      if (up(gains) !== gains.length) out.bad.push('background on again: ' + up(gains) + ' of ' + gains.length + ' layer gains up');
+    } });
+    var st = {}; st[KINDS_KEY] = 'air,nonsense';
+    lifeRun({ place: 'banks', seed: 5, w: 1280, h: 800, mods: mods, stubs: true, store: st, drive: function (run) {
+      var g = run.g, rec = run.rec, gains, b;
+      seeded(g, 5); processDue(g, rec); clickSound(run, 'opening');
+      gains = bedGains(rec); b = sw(g, 'air');
+      if (!gains.length || up(gains)) out.bad.push('background kept off from an earlier visit: ' + up(gains) + ' of ' + gains.length + ' layer gains up at the Sound button');
+      if (!b || b.getAttribute('aria-pressed') !== 'false' || KIND_NAMES.some(function (k) { return k !== 'air' && (!sw(g, k) || sw(g, k).getAttribute('aria-pressed') !== 'true'); })) out.bad.push('background kept off from an earlier visit: the switches do not show it alone off');
+    } });
+  }
+  if (want('passing')) (function () {
+    function shots(off, ms) {                        // one-shots logged in a day of the Saltmarket (as shotFaults finds one)
+      var n = null;
+      lifeRun({ place: 'saltmarket', seed: 4, w: 1280, h: 800, mods: mods, stubs: true, drive: function (run) {
+        var g = run.g, rec = run.rec, LOG, i;
+        seeded(g, 7); processDue(g, rec); clickSound(run, 'opening');
+        if (off && !press(run, 'passing')) return;
+        LOG = g.AYSound._test.record(true);
+        tap(run, 'begin'); step(run, 300); sendAll(run);
+        for (i = 0; i < ms / 100; i++) step(run, 100);
+        n = LOG.filter(function (e) { return e.cue === 'bed'; }).length;
+      } });
+      return n;
+    }
+    var on = shots(false, 60000), off;
+    if (!on) { out.setup = true; out.bad.push('no passing sound in 60 s of a day with its switch on'); return; }
+    off = shots(true, 120000);
+    if (off !== 0) out.bad.push('passing sounds off: ' + off + ' in 120 s of a day');
+  })();
+  if (want('music')) lifeRun({ place: 'valley', seed: 5, w: 1280, h: 800, mods: mods, stubs: true, drive: function (run) {
+    var g = run.g, rec = run.rec, reg = g.AYSound.tracks().valley, s, el;
+    if (!reg) { out.setup = true; out.bad.push('the valley has no piece to try the music\'s switch with'); return; }
+    seeded(g, 3); processDue(g, rec); clickSound(run, 'opening');
+    if (!press(run, 'music')) return;
+    step(run, 45000); s = g.AYSound._test.state();
+    if (rec.audioEls.length || rec.audioSrcs.length || rec.fetch || rec.xhr || s.music === 'play') out.bad.push('music off: 45 s on the Opening, ' + rec.audioEls.length + ' Audio, srcs ' + JSON.stringify(rec.audioSrcs) + ', music ' + s.music);
+    press(run, 'music'); step(run, 45000); s = g.AYSound._test.state(); el = rec.audioEls[0];
+    if (rec.audioEls.length !== 1 || rec.audioSrcs.some(function (x) { return x !== reg.src; }) || s.music !== 'play' || !el || el.paused) { out.bad.push('music on again: 45 s later ' + rec.audioEls.length + ' Audio, srcs ' + JSON.stringify(rec.audioSrcs) + ', music ' + s.music); return; }
+    press(run, 'music'); step(run, 1500); s = g.AYSound._test.state();
+    if (!el.paused || s.music !== 'held' || s.musicDead) out.bad.push('music off while it plays: 1.5 s later the element ' + (el.paused ? 'paused' : 'still playing') + ', music ' + s.music);
+    rec.errors.slice(0, 1).forEach(function (x) { out.bad.push(x); });
+  } });
+  return out;
 }
 var HEARD_OK = false;                                // the src-alone track heard as the defaults have it, with nothing planted
 function okEntry(E) {
@@ -1751,6 +1887,15 @@ function sectionPlanted() {
            function (s) { var r = armFaults(s); return [r.bad.length > 0, first(r.bad, 'nothing reported')]; });
     undone('a sound.js that takes the still cue as input', SD, " || name === 'still'", '',
            function (s) { var r = midStill({ motion: M, sound: s }); return [r.moved.length > 0, r.moved.length ? 'the state moved' : 'nothing moved']; });
+  }
+  if (STATUS.sound !== 'boots') wait('planted faults in the five switches: sound.js does not boot in the stood-in browser');
+  else {
+    var kp = function (part) { return function (s) { var r = kindFaults(s, part); return [r.bad.length > 0 && !r.setup, first(r.bad, 'nothing reported')]; }; };
+    undone('a sound.js whose arrival notes follow the other cues\' switch, not their own', SD, "if (!kindOn(e.voice === 'arrival' ? 'arrivals' : 'cues')) continue;", "if (!kindOn('cues')) continue;", kp('cues'));
+    undone('a sound.js that asks for the music though its switch is off', SD, " && MUSIC_VIEWS[S.view] && kindOn('music'));", ' && MUSIC_VIEWS[S.view]);', kp('music'));
+    undone('a sound.js whose background switch changes its mark and nothing else', SD, "if (k === 'air' && S.bed) for (i = 0; i < S.bed.fades.length; i++) ramp(S.bed.fades[i], on ? S.bed.fulls[i] : 0, t, 0.4);", '', kp('air'));
+    undone('a sound.js whose passing sounds come though their switch is off', SD, " || !kindOn('passing')) { shotNext(bed, null); return; }", ') { shotNext(bed, null); return; }', kp('passing'));
+    undone('a sound.js that shows the switches in every view', SD, 'if (!S.on || !KIND_VIEWS[view] || !par || !par.parentNode)', 'if (!S.on || !par || !par.parentNode)', kp('row'));
   }
   note(caught + ' of ' + total + ' planted faults caught');
 }

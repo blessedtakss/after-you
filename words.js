@@ -229,6 +229,11 @@
   W.placeLabel = function (id) { return L('label', placeOf(id)); };
   W.placesHead = function () { return 'Where you live'; };
   W.otherPlace = function () { return 'Choose another place'; };
+  // A way out of a Life in progress, back to the Opening: the same in every place. The first press changes
+  // the button's words (quitSure) and a line says what a second press does (quitSay); nothing of the Life is kept.
+  W.quit = function () { return 'Quit'; };
+  W.quitSure = function () { return 'Press again to quit'; };
+  W.quitSay = function () { return 'Press Quit again to go back to the start. This life will not be counted.'; };
   W.pastHead = function () { return 'Earlier lives'; };
   // e: a stored life; its place (absent: the valley) names it, whichever place is in force.
   W.pastLife = function (e) {
@@ -866,6 +871,9 @@
   // The one word of the sound control, which sound.js letters its button with: the same in every place,
   // and a string, not a function, since it is a label and no sentence.
   W.soundWord = 'Sound';
+  // The words of the five switches that stand under it while sound is on, one for each kind of sound
+  // (sound.js KINDS): labels too, the same in every place.
+  W.soundKinds = { air: 'Background', passing: 'Passing sounds', cues: 'Clicks and bells', arrivals: 'Arrival notes', music: 'Music' };
   W.again = function () { return 'Live another life'; };
   W.againSame = function () { return L('againSame'); };
   // The Chronicle's last block: one short paragraph of the place in force, a parallel in the world.

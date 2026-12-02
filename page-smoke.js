@@ -797,6 +797,7 @@ function liveOne(seedIn, policyName, verdictOptions, overrides) {
   if (op.lines[2].length > 95) throw new Error('the third line of the opening has grown past two lines on a phone: ' + op.lines[2].length + ' characters');
   // the choice of places names each place in its own words; the Chronicle's afterword is the place's
   W.placesHead(); W.otherPlace(); W.placeName(PLACE);
+  W.quit(); W.quitSure(); W.quitSay();               // the quit button's words: the second and third are said only once it is pressed
   if (W.afterword() !== PL.byId[PLACE].afterword) throw new Error('the afterword is not the place\'s own');
   // the Opening lists the latest lives and names the control that holds the rest
   if (W.pastMore(1) !== '1 older life' || W.pastMore(17) !== '17 older lives') throw new Error('the count of older lives is worded wrongly');
@@ -1491,6 +1492,11 @@ function covers(html) {
   });
   var sw = sentenceFault(W.soundWord);               // the Sound button's label: a string, so not among NAMES
   if (sw) throw new Error('AYWords.soundWord: ' + sw);
+  ['air', 'passing', 'cues', 'arrivals', 'music'].forEach(function (k) {     // and the five switches' labels (sound.js KINDS)
+    var kw = sentenceFault(W.soundKinds && W.soundKinds[k]);
+    if (kw) throw new Error('AYWords.soundKinds.' + k + ': ' + kw);
+  });
+  if (Object.keys(W.soundKinds).length !== 5) throw new Error('AYWords.soundKinds names ' + Object.keys(W.soundKinds).length + ' kinds of sound, not five');
   hooks++;
   ['index.html', 'app.js', 'words.js', 'sheet.js', 'motion.js', 'sound.js'].concat(PLACE_FILES).forEach(function (file) {
     var bytes = readFile(file, 'binary'), i;
@@ -1614,7 +1620,9 @@ function covers(html) {
   has(html, 'aria-live="polite"', 'live region');
   // the Afterwards: one quiet region that is never hidden; the list of events and the counting line are not live
   has(html, '<p class="vh" id="after-say" aria-live="polite"></p>', 'the one live line of the Afterwards');
-  if ((html.match(/aria-live=/g) || []).length !== 2) throw new Error('live regions: the day\'s status and the Afterwards\' one line, no others');
+  // the quit button: one quiet line, empty until the button is pressed once, that says what a second press does
+  has(html, '<p class="vh" id="quit-say" aria-live="polite"></p>', 'the quit button\'s one live line');
+  if ((html.match(/aria-live=/g) || []).length !== 3) throw new Error('live regions: the day\'s status, the Afterwards\' one line and the quit button\'s, no others');
   if (/role="log"/.test(html)) throw new Error('the ticker must not be a live log');
   has(html, '<main class="sheet" id="app">', 'main landmark');
   // every id app.js asks for by name is in the page, or is made by app.js itself
@@ -1626,7 +1634,7 @@ function covers(html) {
   });
   // copy that stands in the page at rest is the copy in words.js, with the valley's rules
   var valleyRules = A.createLife(1, VALLEY).params;
-  [W.fordNote(), W.waysNote(), W.leaveSub(), W.flowLabels(valleyRules).rule, W.mapHint(), W.mapFold(false), W.whyMarked(), W.placesHead(), W.otherPlace(), W.heads().afterword].forEach(function (line) {
+  [W.fordNote(), W.waysNote(), W.leaveSub(), W.flowLabels(valleyRules).rule, W.mapHint(), W.mapFold(false), W.whyMarked(), W.placesHead(), W.otherPlace(), W.quit(), W.heads().afterword].forEach(function (line) {
     has(html, '>' + line + '<', 'copy at rest');
   });
   // an unchosen option carries no mark; the chosen one is shown by the style sheet

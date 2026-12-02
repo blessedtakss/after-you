@@ -107,7 +107,7 @@ diff "$OUT/ref-harness-gates.txt" "$OUT/harness-gates.txt" > "$OUT/harness-gates
 python3 "$PAGE/same-sentences.py" "$OUT/ref-words-stream-valley.txt" "$OUT/words-stream-valley.txt" > "$OUT/same-valley-sentences.txt" 2>&1; echo "exit $?" >> "$OUT/same-valley-sentences.txt"
 
 # ---- phase 2: the stand-in DOM (four at a time) ---------------------------------------------------------
-note "the stand-in DOM: 28 configurations, then the chooser, hash, storage and restore scenarios"
+note "the stand-in DOM: 28 configurations, then the chooser, hash, storage, restore and quit scenarios"
 "$PAGE/run-dom.sh" > "$OUT/dom.txt" 2>&1; echo "exit $?" >> "$OUT/dom.txt"
 "$PAGE/run-dom-places.sh" > "$OUT/dom-places.txt" 2>&1; echo "exit $?" >> "$OUT/dom-places.txt"
 
@@ -177,10 +177,10 @@ else result FAIL "words fingerprint, all places" "here $hg ($cg), $REF $hgr ($cg
 if [ "$(lastexit "$OUT/dom.txt")" = 0 ] && grep -q '^ALL OK$' "$OUT/dom.txt"; then
   result PASS "stand-in DOM (dom-run.js)" "$(grep -c '^OK ' "$OUT/dom.txt") of 28 configurations OK; $(sed -n 's/^fxThrow: \([0-9]*\) clock reads.*/fxThrow with \1 clock reads, as without it/p' "$OUT/dom.txt")"
 else result FAIL "stand-in DOM (dom-run.js)" "see $SHOWOUT/dom.txt"; fi
-# 9. the chooser, hash, storage and restore scenarios
-if [ "$(lastexit "$OUT/dom-places.txt")" = 0 ] && [ "$(grep -c ': PASS (' "$OUT/dom-places.txt")" = 6 ]; then
-  result PASS "chooser, hash, store, restore" "6 of 6 scenarios PASS"
-else result FAIL "chooser, hash, store, restore" "see $SHOWOUT/dom-places.txt"; fi
+# 9. the chooser, hash, storage, restore and quit scenarios
+if [ "$(lastexit "$OUT/dom-places.txt")" = 0 ] && [ "$(grep -c ': PASS (' "$OUT/dom-places.txt")" = 7 ]; then
+  result PASS "chooser, hash, store, restore, quit" "7 of 7 scenarios PASS"
+else result FAIL "chooser, hash, store, restore, quit" "see $SHOWOUT/dom-places.txt"; fi
 # 10. the sheet probe: every place's sheet by its own rules, and every drawing of it as at the ref
 nc=$(grep -c ': check \[\]$' "$OUT/sheet-probe.txt")
 sd=$(sed -n 's/^SHEET PROBE: //p' "$OUT/sheet-probe.txt"); sdr=$(sed -n 's/^SHEET PROBE: //p' "$OUT/ref-sheet-probe.txt"); sdd=$(printf '%s' "$sd" | sed 's/^[0-9]* places, //')

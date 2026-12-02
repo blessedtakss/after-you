@@ -2,6 +2,33 @@
 
 What the checks gave on each release, newest first. The page check run compares against a tag itself, so these values are for reading a failure, not inputs to the run. After a new release is tagged, `checks/run-all.sh <tag>` prints the new values in its "Hashes" block.
 
+## v0.6.0: five sound switches and a Quit button
+
+Measured on 2 December 2026 with `checks/run-all.sh v0.5.2` on the working tree that was then committed and tagged v0.6.0 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: FAIL (5 of 16 checks failed, against v0.5.2, 481 s)`, as it must be. The page has new markup and new words (the Quit button), so the five parts that compare the page's markup or its sentences with a tag that has no such button report a difference, and the other eleven pass. The game files that differ from v0.5.2 are `index.html`, `app.js`, `words.js`, `sound.js`, `page-smoke.js` and `preview.html`.
+
+**What differs from v0.5.2, all of it** (read from the run's own outputs):
+
+- **Markup.** In every place and at every step (168 steps of the valley walk, 840 of every place's walk) the maps are the same, and the markup differs by the same four inserts and nothing else: the line `<p class="vh" id="quit-say" aria-live="polite"></p>` and the three buttons `quit-day`, `quit-leaving` and `quit-after`.
+- **Sentences.** The valley's stream holds 361 more sentences, every one of them one of the Quit button's three (`Quit` 121 times, `Press again to quit` and its spoken line 120 times each); no sentence of v0.5.2 is gone. The words table differs only in its counts of functions exercised (118, was 115).
+- **Unchanged:** the `harness.js` gate lines (12 PASS, sha256 `8039556e2f3d7e3d…`), every map fingerprint (`7a78d3e9`, `0e6f0738`) and the sheet drawings (103 drawings, fnv1a32 `035800f1`). The five switches add no markup to a page whose Sound button is not pressed: sound.js makes their row inside that button's first click.
+
+| Part | v0.6.0 | v0.5.2 |
+| --- | --- | --- |
+| 3. The valley's sentence stream | fnv1a32 `c2e9f752` over 382,920 sentences | `6d84219b` over 382,559 |
+| 5. The valley-only page | page `a2f6594e`, maps `7a78d3e9` | page `abf3fee6`, maps `7a78d3e9` |
+| 6. The five-place valley walk | page `ea9aaf49`, maps `7a78d3e9` | page `c8f9bb5d`, maps `7a78d3e9` |
+| 7. The words fingerprint over all places | fnv1a32 `b2a0455c` over 2,384,007 sentences | `5ac5fa25` over 2,381,819 |
+| 12. Every place's walk | 840 steps, page `a1959c37`, maps `0e6f0738` | page `e95ec1c3`, maps `0e6f0738` |
+| 9. Chooser, hash, store, restore, quit | 7 of 7 scenarios PASS; the new one, `quit`, holds 25 checks: one press arms the button and changes its words, a second at once (a double click) does nothing, a press elsewhere or losing the focus sets it back, a second press a moment later opens the Opening with the Life let go, nothing stored and the reload snapshot the Opening's; the same from Leaving and from the Afterwards; a Life lived through afterwards is stored as ever | 6 of 6 |
+| 15. The motion and the sound | `MOTION-SOUND: PASS (7 sections, 107 checks, 0 failed; motion.js boots, sound.js boots) fnv1a32 3413e264`. One new check in "stubbed" (the five switches: where their row stands and when, each switch silencing its own kind alone, what is stored and read) and five new planted faults; all 31 planted faults caught. The page comparisons now leave out the switches' row with the Sound button | 101 checks, `fe14d010`, 26 planted |
+| 1. `page-smoke.js` | `PAGE SMOKE: PASS` in 226 s; 346 page hooks found (the four new ones come with the Quit button); the five switches' labels and the Quit button's words are held to the sentence rules, and the page may now hold three live lines, the third the Quit button's | 342 hooks, two live lines |
+
+Parts 2, 4, 8, 10, 11, 13, 14 and 16 pass as at v0.5.2. The v0.6.0 column is the baseline from this tag on: `checks/run-all.sh v0.6.0` is the run to make after a later change.
+
+Seen in a real browser before the release (the Claude app's own browser pane, built on Chromium, on the local preview; no other browser was tried). **The switches:** none before the Sound button; after it, one row of five under Begin and Sound on the Opening, all ticked; Music switched off shows no tick and a dashed border, the store then holds `music`, and switched on again it holds an empty string; with the row showing, the Opening's last line ends at 789 px of an 800 px window at 1280 wide (the row is 61 px tall). **Quit:** in a day it stands at the end of the day's row, which keeps its height (28 px), and the day still fits a 1280 x 800 window without scrolling; one press makes it "Press again to quit" in a full border and fills its spoken line; a second press a second later opens the Opening with the 12 lives stored there untouched, sound still on and the switches back; no console message. At 320 px wide, "Day 1 of 12", a one-digit valley number, the Sound button and Quit keep to one line with no sideways scroll.
+
+Not seen before the release: the switches' row in the Chronicle and Quit at Leaving and in the Afterwards (the checks hold them; no whole Life was played in the browser, so that no life would be added to the stored ones); the day's row at 320 px with a five-digit number, where Quit is expected to wrap onto a line of its own; Safari and a phone. Not heard by anyone: the build cannot hear, so that each switch silences its own kind is shown by the checks (the gains, the voices made and the files asked for), not by ear.
+
 ## v0.5.2: the Banks' music
 
 Measured on 2 December 2026 with `checks/run-all.sh v0.5.1` on the working tree that was then committed and tagged v0.5.2 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (16 of 16 checks, against v0.5.1, 474 s)`. The only game file that differs from v0.5.1 is `sound.js` (the Banks' entry in `TRACKS`); `music/banks.mp4` is new.

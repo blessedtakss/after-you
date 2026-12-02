@@ -26,7 +26,7 @@
  * (dom-harness.js beside this file). From the game folder (run-dom-places.sh runs the six scenarios):
  *   jsc -e "var CHECKS_DIR='<checks folder>'; var CONFIG = { scenario: 'choose' }" <checks folder>/page/dom-places.js
  * Scenarios (stage 2): 'one' (the valley alone, as the page shipped then), 'hash-one', 'choose', 'hash',
- * 'restore', 'store'. Stage 2 registered THROWAWAY test places (test-places.js) for every scenario but the
+ * 'restore', 'store' (and 'quit', since the quit button). Stage 2 registered THROWAWAY test places (test-places.js) for every scenario but the
  * two '-one's; since stage 4 the scenarios are 'two', 'hash-two', 'choose', 'hash', 'restore', 'store' on
  * the page's own five places, and nothing is registered. Nothing in the game folder is touched.
  */
@@ -370,6 +370,44 @@ if (SCN === 'store') {
   click($('begin')); toChronicle(S);
   ok(S.lives.length === 1 && S.lives[0].place === 'valley' && $('chron-past-list').children.length === 1, 'without storage the life is listed from memory');
   done('the store');
+}
+
+if (SCN === 'quit') {
+  // a Life quit part-way: the button asks once, then the Opening, and nothing of the Life is kept
+  var S = boot({ test: true }), W = AYWords, q, seed, snap;
+  ok($('quit-day') && $('quit-leaving') && $('quit-after') && text('quit-say') === '', 'three quit buttons in the page, their one line empty');
+  click($('begin')); oneView('day'); advance(400);
+  q = $('quit-day');
+  ok(text('quit-day') === W.quit() && !q.classList.contains('is-armed'), 'in a day the button says Quit');
+  playDays(S, 2); seed = S.life.seed;
+  click(q);
+  ok(S.view === 'day' && S.life && text('quit-day') === W.quitSure() && q.classList.contains('is-armed') && text('quit-say') === W.quitSay(),
+     'one press: still in the day, the button asks for a second press and its line says what that does');
+  click(q);                                          // at once: the second click of a double click
+  ok(S.view === 'day' && S.life && S.life.seed === seed && S.today.day === 3, 'a second press at once (a double click) does not quit');
+  click($('choice-' + S.today.neighbours[0].id + '-send'));
+  ok(text('quit-day') === W.quit() && !q.classList.contains('is-armed') && text('quit-say') === '', 'a press elsewhere sets the button back');
+  click(q); fire(q, 'blur');
+  ok(text('quit-day') === W.quit() && !q.classList.contains('is-armed') && text('quit-say') === '', 'so does the button losing the focus');
+  click(q); advance(400); click(q);
+  oneView('opening');
+  ok(S.life === null && S.seed === null && storedNow().length === 0 && S.lives.length === 0, 'two presses a moment apart: the Opening, the Life let go and nothing stored');
+  ok(text('quit-day') === W.quit() && !q.classList.contains('is-armed') && text('quit-say') === '', 'the button is set back for the next Life');
+  snap = SNAP();
+  ok(snap.view === 'opening' && snap.seed === null && snap.choices.length === 0, 'a reload now finds the Opening, not the Life that was quit');
+  advance(400); click($('begin')); oneView('day');
+  ok(S.life && S.today.day === 1 && S.choices.length === 0, 'a new Life begins at day 1');
+  playDays(S, 12); oneView('leaving'); advance(400);
+  click($('quit-leaving')); advance(400); click($('quit-leaving')); oneView('opening');
+  ok(S.life === null && storedNow().length === 0, 'quit at Leaving: the Opening, nothing stored');
+  advance(400); click($('begin')); playDays(S, 12); oneView('leaving'); advance(400); click($('leave')); oneView('afterwards'); advance(400);
+  click($('quit-after')); advance(400); click($('quit-after')); oneView('opening');
+  ok(S.life === null && !S.verdict && storedNow().length === 0, 'quit in the Afterwards: the Opening, no count kept and nothing stored');
+  advance(5000);                                     // nothing of the Afterwards that was quit comes due later
+  oneView('opening');
+  advance(400); click($('begin')); toChronicle(S);
+  ok(storedNow().length === 1 && S.lives.length === 1, 'a Life lived through after three quits is stored as ever, alone');
+  done('quit');
 }
 
 print('dom-places ' + SCN + ': PASS (' + TOTAL + ' checks)');
