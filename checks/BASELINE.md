@@ -29,6 +29,10 @@ Seen in a real browser before the release (the Claude app's own browser pane, bu
 
 Not seen before the release: the switches' row in the Chronicle and Quit at Leaving and in the Afterwards (the checks hold them; no whole Life was played in the browser, so that no life would be added to the stored ones); the day's row at 320 px with a five-digit number, where Quit is expected to wrap onto a line of its own; Safari and a phone. Not heard by anyone: the build cannot hear, so that each switch silences its own kind is shown by the checks (the gains, the voices made and the files asked for), not by ear.
 
+Measured again on 3 December 2026 on the tagged tree with `checks/run-all.sh v0.6.0`: `RUN-ALL: PASS (16 of 16 checks, against v0.6.0, 483 s)`, with the values of the v0.6.0 column above.
+
+Seen after the release: the web address serves v0.6.0 (`version.txt` names the tag and commit bbda492), with `app.js`, `words.js` and `sound.js` byte for byte the tagged files, the Quit button's four nodes in its page, and `music/banks.mp4` as before. In the same browser, on the page there: no row of switches before the Sound button and one row of five, all on, after it; in a day the row is gone and Quit shows; one press makes it "Press again to quit" with its spoken line, and a second a second later opens the Opening with the life stored there and the sound setting untouched, nothing written for the switches, and no console message. The claude.ai link, published again with `index.html`, `app.js`, `words.js` and `sound.js` (its tenth version, 19 files), holds the three scripts as tagged and every other file as before, and its page loads. The switches and Quit were not tried inside the claude.ai frame.
+
 ## v0.5.2: the Banks' music
 
 Measured on 2 December 2026 with `checks/run-all.sh v0.5.1` on the working tree that was then committed and tagged v0.5.2 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (16 of 16 checks, against v0.5.1, 474 s)`. The only game file that differs from v0.5.1 is `sound.js` (the Banks' entry in `TRACKS`); `music/banks.mp4` is new.
