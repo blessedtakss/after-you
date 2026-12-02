@@ -2,6 +2,20 @@
 
 What the checks gave on each release, newest first. The page check run compares against a tag itself, so these values are for reading a failure, not inputs to the run. After a new release is tagged, `checks/run-all.sh <tag>` prints the new values in its "Hashes" block.
 
+## v0.5.2: the Banks' music
+
+Measured on 2 December 2026 with `checks/run-all.sh v0.5.1` on the working tree that was then committed and tagged v0.5.2 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (16 of 16 checks, against v0.5.1, 474 s)`. The only game file that differs from v0.5.1 is `sound.js` (the Banks' entry in `TRACKS`); `music/banks.mp4` is new.
+
+Every fingerprint the run compares at a ref is the same as at v0.5.1, and so the same as the tables below: the `harness.js` gate lines (12 PASS, sha256 `8039556e2f3d7e3d…`), the valley's sentence stream (fnv1a32 `6d84219b` over 382,559 sentences), the valley-only page (page `abf3fee6`, maps `7a78d3e9`), the five-place valley walk (page `c8f9bb5d`, 168 of 168 steps with the same markup and maps), the words fingerprint over all places (fnv1a32 `5ac5fa25` over 2,381,819 sentences), the sheet drawings (103 drawings, fnv1a32 `035800f1`) and every place's walk (840 steps, page `e95ec1c3`, maps `0e6f0738`). The music adds no markup. What has moved:
+
+| Part | v0.5.2 |
+| --- | --- |
+| 15. The motion and the sound | `MOTION-SOUND: PASS (7 sections, 101 checks, 0 failed; motion.js boots, sound.js boots) fnv1a32 fe14d010` (v0.5.1: `88ab78d2`; the log names the registered files, now `music/banks.mp4` and `music/valley.mp4`). All 26 planted faults caught |
+| 16. The music files | `ok banks music/banks.mp4: AAC 100.0 s, 2025607 bytes; -16.01 LUFS, true peak -4.11 dBTP, range 2.6 LU, loudest 3 s +1.7 dB; gainDb -16, played at -32.0 LUFS`, the valley's line as at v0.5.1, then `MUSIC FILES: PASS (2 registered (banks, valley); music/ holds nothing else, music/src/ ignored by git and nothing in it tracked)` |
+| 1. `page-smoke.js` | `PAGE SMOKE: PASS` in 218 s; 342 page hooks found (v0.5.1: 340; the two new ones are the Banks' `src`, once as written in `sound.js` and once as `AYSound.tracks()` lists it) |
+
+Seen in a real browser before the release (the Claude app's own browser pane, built on Chromium, on the local preview; no other browser was tried): with the Banks chosen and sound on, the page asked for `music/banks.mp4` once, 35 s after the Sound button, played it with no error to its end (100 s long as the browser reads it) and stopped; the console showed nothing. Not seen before the release: Safari, a phone, and the piece on the web address or inside the claude.ai frame. Not heard by anyone in the game: the build cannot hear, and what the piece is and is not, measured note by note, is in `docs/music/PROMPTS.md` ("The Banks").
+
 ## v0.5.1: the music in an `.mp4` file
 
 Measured on 2 December 2026 with `checks/run-all.sh v0.5.0` on the working tree that was then committed and tagged v0.5.1 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (16 of 16 checks, against v0.5.0, 475 s)`. The game files that differ from v0.5.0 are `sound.js` (the slot's name rule and the valley's entry) and `page-smoke.js` (the same name rule).

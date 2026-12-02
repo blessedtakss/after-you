@@ -539,7 +539,7 @@ var TRACKS = {        // one instrumental per place, or null; src relative, unde
 };
 ```
 
-**As built (2026-12-02):** the valley has a piece, registered as `valley: { src: 'music/valley.m4a' }` (`music/valley.mp4` since v0.5.1); the other four places are still `null`, and the comment line now lists every field with its default.
+**As built (2026-12-02):** the valley has a piece, registered as `valley: { src: 'music/valley.m4a' }` (`music/valley.mp4` since v0.5.1); the other four places are still `null`, and the comment line now lists every field with its default. The Banks' piece followed the same day, registered as `banks: { src: 'music/banks.mp4' }`; the Border, the Bridges and the Saltmarket are still `null`.
 
 **Validation and when a track may play**
 - `src` must match `^music/[a-z0-9-]+\.(mp3|m4a)$`. **As built (v0.5.1):** `.mp4` is taken too, `^music/[a-z0-9-]+\.(mp3|m4a|mp4)$`, because the artifact host serves `.mp4` files and not `.m4a`.
