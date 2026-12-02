@@ -448,6 +448,9 @@ It called both takes A minor with F natural (take 2's tune, measured later, has 
 
 **Published.** On 2026-12-02 you asked for it to be published, and it went out as v0.5.2, with the Banks' piece beside the valley's. Asked whether to listen to the cut in the local preview first, you chose to publish now.
 
+- **The web address** serves v0.5.2: the file there is the tagged file byte for byte, sent as `video/mp4`, and it answers requests for a part of the file. In the Claude app's browser pane, with the Banks chosen and sound on, the page asked for it once, 33 s after the Sound button, and played it with no error.
+- **The claude.ai link** was published again with the new `sound.js` and `music/banks.mp4` (the link's ninth version). It holds both files as tagged, and its page loads as before. The build cannot hear, and did not try the piece inside the claude.ai frame, so whether the piece plays in the Banks there is yours to confirm, as you did for the valley's.
+
 **Still open.** Nobody has heard the cut in the game: step 11 is yours, in the Banks. You chose the take by ear from its whole length in Suno, not from the 100 s the page plays. Listen for four things above all:
 
 - whether the low A's fresh starts, about every 8 s through the first 70 s of the piece, sound like a bow changing, like a heave (the Banks' luck is a turning tide, and its bed rises and falls about every 9 s), or like the season-end bell, which is on the same note;
