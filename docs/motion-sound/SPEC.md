@@ -1,4 +1,4 @@
-> **The design as built.** Written 2026-11-27 00:13 (local time, UTC+10) for the motion and sound pass, before `motion.js` and `sound.js` were written, and copied here on 2026-11-27 as the record of that pass, amended where the build or its review changed the design. Each amendment is marked **As built** where it stands: the `still` cue (5, 6.2 and 6.3); part 15 strict by default, with checks for the review's fixes (6.6); the motion's choices (no weather or mist on the Afterwards map, Leaving drawn with day 12's evening calendar, the Border's Afterwards light from .08 to .06: 2.6 and 3); the sound's levels (a cue's dB is its peak before the master, each bed -40 dBFS RMS, a gain after the compressor taking off its make-up gain, a decay as the time to fall 60 dB, beds of 10 nodes or fewer, the oldest voice released in 15 ms past 12: 4.1 to 4.3) and a one-shot released when a cue comes (4.2); the self-downgrade not judged across a hidden page (5); the memory's alternative armed on a click or key (4.5); and music held, not ended, when the browser refuses to play it or when the page's own pause cuts a pending play short (4.7). Its file:line references are to the files at 5b3f8fb (v0.2.1 and the Pages commit), before the pass. A, B and C are the three designs it was settled from, and "the judges" the two reviews that compared them; none of them is kept here. Where it disagrees with the code, the code wins. Section 6 of [LEAD-DECISIONS.md](../places/LEAD-DECISIONS.md) records the older rules it supersedes, and part 15 of the checks in [`checks/`](../../checks/) (`checks/page/motion-sound.js`) holds the two modules to it.
+> **The design as built.** Written 2026-11-27 00:13 (local time, UTC+10) for the motion and sound pass, before `motion.js` and `sound.js` were written, and copied here on 2026-11-27 as the record of that pass, amended where the build or its review changed the design. Each amendment is marked **As built** where it stands: the `still` cue (5, 6.2 and 6.3); part 15 strict by default, with checks for the review's fixes (6.6); the motion's choices (no weather or mist on the Afterwards map, Leaving drawn with day 12's evening calendar, the Border's Afterwards light from .08 to .06: 2.6 and 3); the sound's levels (a cue's dB is its peak before the master, each bed -40 dBFS RMS, a gain after the compressor taking off its make-up gain, a decay as the time to fall 60 dB, beds of 10 nodes or fewer, the oldest voice released in 15 ms past 12: 4.1 to 4.3) and a one-shot released when a cue comes (4.2); the self-downgrade not judged across a hidden page (5); the memory's alternative armed on a click or key (4.5); music held, not ended, when the browser refuses to play it or when the page's own pause cuts a pending play short, and, on 2026-12-02, the valley's piece registered as AAC in an `.m4a` (4.7, 6.6 and open question 9). Its file:line references are to the files at 5b3f8fb (v0.2.1 and the Pages commit), before the pass. A, B and C are the three designs it was settled from, and "the judges" the two reviews that compared them; none of them is kept here. Where it disagrees with the code, the code wins. Section 6 of [LEAD-DECISIONS.md](../places/LEAD-DECISIONS.md) records the older rules it supersedes, and part 15 of the checks in [`checks/`](../../checks/) (`checks/page/motion-sound.js`) holds the two modules to it.
 
 # After You: the motion and sound pass. Final design spec
 
@@ -539,6 +539,8 @@ var TRACKS = {        // one instrumental per place, or null; src relative, unde
 };
 ```
 
+**As built (2026-12-02):** the valley has a piece, registered as `valley: { src: 'music/valley.m4a' }`; the other four places are still `null`, and the comment line now lists every field with its default.
+
 **Validation and when a track may play**
 - `src` must match `^music/[a-z0-9-]+\.(mp3|m4a)$`.
 - With no valid entry there is no element, no request and no listener.
@@ -559,15 +561,15 @@ var TRACKS = {        // one instrumental per place, or null; src relative, unde
 
 **Hosting**
 - **Pages:** tools/pages.sh copies only what preview.html names (pages.sh:52-67). It gains a rule to copy each registered `music/` src and to abort if one is missing.
-- **Artifact:** music goes into the publish `files` map as `audio/mpeg`. This is untested (Q9).
+- **Artifact:** music goes into the publish `files` map as `audio/mpeg`. This is untested (Q9). **As built:** the files are AAC in `.m4a`, so the type is `audio/mp4`; still untested.
 
 **Brief for the owner's Suno tracks**
 - Instrumental, 90-150 s, with a quiet start and a natural ending.
 - No driving percussion and nothing alarm-like.
-- MP3 at 192 kbps, near -16 LUFS.
+- MP3 at 192 kbps, near -16 LUFS. **As built:** AAC at a constant 160 kbps in an `.m4a`, because the Mac's own tools cannot write MP3 and nothing may be installed; `tools/music.py` cuts, fades and levels the download to -16 LUFS and converts it, and part 16 of the checks (`checks/page/music-files.py`) holds each registered file to 90 to 150 s, 6 MB or less, no tags and its level.
 - Moods: pastoral strings (Valley), low strings with sea air (Banks), sparse low winds (Border), walking-pace folk guitar (Bridges), hammered dulcimer (Saltmarket).
 - Keep the generation records, and check Suno's current terms for this use.
-- The owner makes the tracks in their own account. Nobody else needs that login, and nothing is requested until a track is registered.
+- The owner makes the tracks in their own account. Nobody else needs that login, and nothing is requested until a track is registered. **As built:** the valley's piece was made in the owner's account through Suno's own connector, from a score written for it; [music/PROMPTS.md](../music/PROMPTS.md) has the record.
 
 ## 5. Reduced motion, phones, performance, themes, access
 
@@ -767,6 +769,8 @@ function bootFx() {
    - "soft" in a module;
    - **as built:** a `sound.js` that mutes every cue under reduced motion, a restore that is not quiet (`fxQuiet = true;` written `fxQuiet = false;` in a copy of app.js), and each fix of the review undone in a copy (no `still` cue in motion.js or app.js, the first reveal judged across a hidden page, the card glyph drawn on solid, the Afterwards' rest not kept as the last light, a one-shot left to sound through a reveal, music ended when `play()` is refused or when the page's own pause cuts a pending `play()` short, a first hide's wait suspending through a later hide's fade, the memory option taking a first press on the button as its own or starting at a pointerdown, the `still` cue taken as input).
 
+**As built (2026-12-02):** the working `sound.js` now registers a piece, so the no-track check of section 3 runs on a copy with every entry `null`, and the working file is held to at most one `Audio`, of the registered file, in a place with a piece. Six checks of the slot were added (with no piece anywhere nothing asked for; the slot's defaults read; a piece given by its file name alone heard as they have it; a piece heard in no other place; a piece let go when another place is chosen; each registered piece for a place there is and heard as its entry has it) and six planted faults (a piece played in every place, forgotten defaults, a tenth of the wait, full level, no fade-out or stop, a piece carried into the next place); [`checks/README.md`](../../checks/README.md) lists them. A new part 16, `checks/page/music-files.py`, holds each registered file (4.7).
+
 **Other checks**
 - **dom-run.js / run-dom.sh:** a 28th configuration, `fxThrow`. Modules whose `boot` returns true and whose `cue` throws must pass a whole Life with the same clock reads.
 - **contrast.py:** the strongest dusk over `--paper-raised` keeps `--field`, `--river` and `--ink-soft` at 3:1 or more in both themes.
@@ -902,7 +906,7 @@ After stage a, WP-M, WP-S and WP-C own disjoint files. In index.html:
 6. **Reveal speed.** A figure crosses about 90 px in 280 ms. If it reads as a streak, raise LINE, at most to 400 ms.
 7. **Safari and WAAPI on SVG.** Test stroke-dash and transform-box first. Fallbacks: opacity-only lines and a translated gate.
 8. **Audio in the claude.ai frame is untested.** Stage a runs the beep test. If the context stays suspended, show no button there.
-9. **`audio/mpeg` through the artifact `files` map is untested.** Test with a 1 s silent file. If it is refused, music plays on Pages only and fails quietly elsewhere.
+9. **`audio/mpeg` through the artifact `files` map is untested.** Test with a 1 s silent file. If it is refused, music plays on Pages only and fails quietly elsewhere. **As built:** the type to test is `audio/mp4` (4.7); still untested.
 10. **Afterwards jank under `pump`.** Stepped light and 16 tweens or fewer should be fine. Leave the budget line (page-smoke.js:1574) alone unless a phone trace shows jank.
 11. **Fatigue.** The owner hears two whole Lives before tuning levels.
 12. **Laptop room.** If the autoplayer shows any height change on the 1280x800 day, move the day anchor into `#map-bar`.

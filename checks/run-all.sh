@@ -3,7 +3,8 @@
 # line for line against reference streams made the same way from a git ref (default v0.2.0): the valley's
 # sentences, page and maps, every place's words, every drawing of every place's sheet, and a whole Life's
 # page and maps in every place; then the motion and the sound held to their contract on the working tree alone
-# (part 15, checks/page/motion-sound.js).
+# (part 15, checks/page/motion-sound.js), and the music files sound.js registers held to what its slot needs
+# (part 16, checks/page/music-files.py: each there, short, small, untagged and at its level).
 #
 #   checks/run-all.sh [ref]          ref: a tag, branch or commit (default v0.2.0; or set AY_REF)
 #
@@ -16,7 +17,8 @@
 # Ends with a PASS/FAIL line for each check and an overall line; exits 1 if any check fails, 2 if the run
 # could not start. JSC overrides the path of jsc, RUN_ALL_OUT the output folder. Part 15 runs strict, so a check
 # that waits for modules that boot fails; AY_FX_STUB=1 lets such a check only wait (a module in the game folder that
-# declines to boot fails either way). Python 3 is needed for five of the comparisons. About 8 minutes.
+# declines to boot fails either way). Python 3 is needed for five of the comparisons and for part 16, which also
+# uses the Mac's afinfo and afconvert. About 8 minutes.
 JSC=${JSC:-/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc}
 ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 2
 REF=${1:-${AY_REF:-v0.2.0}}
@@ -94,6 +96,8 @@ python3 "$PAGE/preview.py" > "$OUT/preview.txt" 2>&1; echo "exit $?" >> "$OUT/pr
 note "the motion and the sound against their contract (part 15, the working tree alone)"
 if [ "${AY_FX_STUB:-}" = 1 ]; then MSARGS=""; else MSARGS="-- strict"; fi       # (strict unless AY_FX_STUB=1)
 "$JSC" -e "var CHECKS_DIR='$CK'" "$PAGE/motion-sound.js" $MSARGS > "$OUT/motion-sound.txt" 2>&1; echo "exit $?" >> "$OUT/motion-sound.txt"
+note "the registered music files (part 16, the working tree alone)"
+JSC="$JSC" python3 "$PAGE/music-files.py" > "$OUT/music-files.txt" 2>&1; echo "exit $?" >> "$OUT/music-files.txt"
 
 note "waiting for the long runs"
 wait
@@ -216,6 +220,13 @@ echo "motion and sound (part 15): ${msd:-none}; log fnv1a32 ${msh:-none}" >> "$H
 if [ "$(lastexit "$OUT/motion-sound.txt")" = 0 ] && printf '%s' "$msl" | grep -q '^MOTION-SOUND: PASS ('; then
   result PASS "motion and sound (motion-sound.js)" "$msd; log fnv1a32 $msh"
 else result FAIL "motion and sound (motion-sound.js)" "${msd:-it did not finish}; see $SHOWOUT/motion-sound.txt"; fi
+# 16. the music sound.js registers: each file there, AAC or MP3, 90 to 150 s, 6 MB or less, untagged, at its level
+mfl=$(grep '^MUSIC FILES: [A-Z]* (' "$OUT/music-files.txt" | tail -1)
+mfd=$(printf '%s' "$mfl" | sed -n 's/^MUSIC FILES: [A-Z]* (\(.*\))$/\1/p')
+grep '^ok  \|^FAIL' "$OUT/music-files.txt" | sed 's/^/music file: /' >> "$H"
+if [ "$(lastexit "$OUT/music-files.txt")" = 0 ] && printf '%s' "$mfl" | grep -q '^MUSIC FILES: PASS ('; then
+  result PASS "music files (music-files.py)" "$mfd"
+else result FAIL "music files (music-files.py)" "${mfd:-it did not finish}; see $SHOWOUT/music-files.txt"; fi
 
 echo
 echo "Hashes"

@@ -16,7 +16,12 @@
  *                 module in the game folder boots there; two Lives a place at 400x800 and 1280x800, each against
  *                 the same Life with no module: the payloads (6.3), the clock reads and timers, the page and maps
  *                 minus .fx at every step, the windows of 2.2 and 2.4, one AudioContext only after the Sound button,
- *                 no Audio, fetch or XHR with no track (and one relative Audio with a test track); reduced motion
+ *                 no fetch or XHR, no Audio in a place with no track and at most one, of the registered file, in a
+ *                 place with one; each registered piece, for a place there is, heard as its entry has it at the
+ *                 Opening: not before its shortest wait, once by its longest, faded in to its level, faded out and
+ *                 paused at its end (in copies: one relative Audio with a test track, none with no track anywhere,
+ *                 none in another place than the test track's, a track with a src alone heard as the slot's defaults
+ *                 have it, a piece let go when another place is chosen); reduced motion
  *                 (no animation, the reveal's sounds as ever); a quiet restore into a day, Leaving and the Afterwards;
  *                 turned in the middle of a Life: reduced motion turned on (all that runs stops, sound.js unmoved), the
  *                 first reveal's finish late with the page hidden (the loops kept) or in front (turned off), a second
@@ -104,14 +109,53 @@ var SCRIPTS = (function () {
   while ((m = re.exec(html))) out.push(m[1]);
   return out;
 })();
-var PLACES = (function () {                          // the registered places, in the play order (a bare realm reads them)
+var ALL_PLACES = (function () {                      // the registered places, in the play order (a bare realm reads them)
   var g = runString('this');
   SCRIPTS.forEach(function (s) { if (s === 'engine.js' || s === 'words.js' || /^places\//.test(s)) g.load(s); });
-  var only = g.AYPlaces.order.filter(function (p) { return ARGV.indexOf(p) >= 0; });
-  return only.length ? only : g.AYPlaces.order.slice();
+  return g.AYPlaces.order.map(String);
+})();
+var PLACES = (function () {                          // the places this run plays: those named on the command line, or all
+  var only = ALL_PLACES.filter(function (p) { return ARGV.indexOf(p) >= 0; });
+  return only.length ? only : ALL_PLACES.slice();
 })();
 function srcOf(f) { try { return readFile(f); } catch (e) { return null; } }
 var MOD_SRC = { motion: srcOf('motion.js'), sound: srcOf('sound.js') };
+
+// ---- the music slot (4.7) --------------------------------------------------------------------------------
+// REGISTERED: the music the working sound.js registers, { place: src }, and REG_ENTRY each entry whole, with the
+// slot's defaults (TRACK_DEFAULTS, read from the source) for what it leaves out. The working file may register any
+// place, so the checks that need a test track, or no track at all, run on a copy whose whole TRACKS block is
+// rewritten: the valley given the entry asked for (null: no track anywhere), every other place null.
+var TRACK_FIELDS = ['gainDb', 'waitS', 'fadeInS', 'fadeOutS', 'maxS', 'gapS'];
+var SLOT_DEFAULTS = (function () {                   // sound.js's TRACK_DEFAULTS, or null when it cannot be read
+  var m = /var TRACK_DEFAULTS = (\{[^{}]*\});/.exec(MOD_SRC.sound || ''), d = null;
+  try { d = m ? eval('(' + m[1] + ')') : null; } catch (e) { d = null; }
+  return d && TRACK_FIELDS.every(function (k) { return d[k] !== undefined; }) ? d : null;
+})();
+var REG_ENTRY = {};
+var REGISTERED = (function () {
+  var out = {}, g, t;
+  if (MOD_SRC.sound === null) return out;
+  try {
+    g = runString('this'); g.load('sound.js'); t = g.AYSound.tracks();
+    Object.keys(t).forEach(function (k) {
+      out[k] = String(t[k].src);
+      REG_ENTRY[k] = {};
+      TRACK_FIELDS.forEach(function (f) { var v = t[k][f] !== undefined ? t[k][f] : SLOT_DEFAULTS ? SLOT_DEFAULTS[f] : undefined; REG_ENTRY[k][f] = v && v.length !== undefined ? [Number(v[0]), Number(v[1])] : v; });
+    });
+  } catch (e) { /* a sound.js that does not load fails in section 1 */ }
+  return out;
+})();
+var TRACKS_RE = /var TRACKS = \{([\s\S]*?)\n\s*\};/;
+var TEST_TRACK = "{ src: 'music/test-track.m4a', gainDb: -16, waitS: [1, 1], fadeInS: 1, fadeOutS: 1, maxS: 4, gapS: [1, 1] }";
+var BARE_TRACK = "{ src: 'music/test-track.m4a' }";  // a src alone: every other field is the slot's default
+var NO_SLOT = 'sound.js has no "var TRACKS = {" block closed by "};" on a line of its own (4.7)';
+function tracksCopy(src, valley) {
+  var m = TRACKS_RE.exec(src || '');
+  if (!m) return null;
+  var rest = ALL_PLACES.filter(function (p) { return p !== 'valley'; }).map(function (p) { return ', ' + p + ': null'; }).join('');
+  return src.slice(0, m.index) + 'var TRACKS = {\n    valley: ' + (valley || 'null') + rest + '\n  };' + src.slice(m.index + m[0].length);
+}
 
 // ---- a source read like a parser: comments and strings set apart -------------------------------------------
 function codeOnly(src, keepStrings) {                // the source with its comments (and strings) blanked
@@ -892,10 +936,10 @@ function analyse(run, base) {                        // what the sections read o
     steps: r.steps, firstDiff: r.firstDiff, now: r.now, timers: r.timers, fxNow: r.fxNow, fxTimers: r.fxTimers, raf: r.raf,
     payloadBad: r.payloadBad, cues: r.cues.length, errors: r.errors, violations: r.violations, booted: r.booted,
     afterDoneAt: r.afterDoneAt, afterFutures: r.afterFutures, verdictSteps: r.verdictSteps,
-    ctxBeforeClick: r.ctxBeforeClick, ctxAfterClick: r.ctxAfterClick, ctxs: r.ctxs, audioEls: r.audioEls.length, fetch: r.fetch, xhr: r.xhr,
+    ctxBeforeClick: r.ctxBeforeClick, ctxAfterClick: r.ctxAfterClick, ctxs: r.ctxs, audioEls: r.audioEls.length, audioSrcs: r.audioSrcs.slice(), fetch: r.fetch, xhr: r.xhr,
     pressed: r.pressed, session: r.session, btnPlaces: r.btnPlaces || [], btn: r.btn,
     revealLog: r.revealLog, revealPayload: r.revealPayload, mapFx: r.mapFx, wxBad: r.wxBad, nwx: r.nwx, groupsBad: r.groupsBad,
-    anims: r.animCalls, voices: r.voices.filter(function (v) { return v.inCue; }).length      // the cues' voices only: the bed's one-shots use Math.random, so their count is not the same twice
+    anims: r.animCalls, voices: r.voices.filter(function (v) { return v.inCue && v.kind !== 'constant'; }).length      // the cues' voices only: the bed's one-shots use Math.random, so their count is not the same twice, and the constant sources are sound.js's waits (the music's among them), not voices
   };
   if (STATUS.sound === 'boots') { out.sf = soundFaults(run); out.countLog = countLog(run); }
   if (STATUS.motion === 'boots') { out.anim = animFaults(run); out.sl = slotFaults(run); }
@@ -945,7 +989,9 @@ function sectionStubbed() {
     if (p.spec.watch && !(p.afterDoneAt !== null && p.afterDoneAt <= 21000)) bad.after.push(k + ': the Afterwards not at rest by 21 s');
     if (STATUS.sound === 'boots') {
       if (p.ctxBeforeClick !== 0 || p.ctxAfterClick !== 1 || p.ctxs !== 1) bad.audio.push(k + ': AudioContexts ' + p.ctxBeforeClick + ' before the button, ' + p.ctxAfterClick + ' after it, ' + p.ctxs + ' at the end (buttons seen: ' + p.btn.join(' ') + ')');
-      if (p.audioEls || p.fetch || p.xhr) bad.audio.push(k + ': with no track, ' + p.audioEls + ' Audio, ' + p.fetch + ' fetch, ' + p.xhr + ' XHR');
+      var reg = REGISTERED.hasOwnProperty(p.spec.place) ? REGISTERED[p.spec.place] : null;
+      if (p.fetch || p.xhr || (reg === null ? p.audioEls || p.audioSrcs.length : p.audioEls > 1 || p.audioSrcs.some(function (x) { return x !== reg; })))
+        bad.audio.push(k + ': with ' + (reg === null ? 'no track' : reg + ' registered') + ', ' + p.audioEls + ' Audio' + (p.audioSrcs.length ? ' (' + p.audioSrcs.join(' ') + ')' : '') + ', ' + p.fetch + ' fetch, ' + p.xhr + ' XHR');
       if (p.pressed !== 'true' || p.session !== 'ambient') bad.btn.push(k + ': after the click aria-pressed is ' + p.pressed + ', the audio session ' + p.session);
       p.btnPlaces.forEach(function (x) { if (x !== 'ok') bad.btn.push(k + ': ' + x); });
       sounds += p.sf.counted; p.sf.bad.forEach(function (x) { bad.snd.push(k + ': ' + x); });
@@ -964,7 +1010,8 @@ function sectionStubbed() {
   report(bad.errors, 'no module throws');
   report(bad.viol, 'no module reads AfterYou or AYApp, nor commits a style');
   if (STATUS.sound === 'boots') {
-    report(bad.audio, 'no AudioContext before the Sound button, exactly one after it; with no track no Audio, fetch or XHR');
+    var regd = Object.keys(REGISTERED).sort();
+    report(bad.audio, 'no AudioContext before the Sound button, exactly one after it; no fetch or XHR; no Audio in a place with no track, at most one, of the registered file, in a place with one (registered: ' + (regd.length ? regd.map(function (k) { return k + ' ' + REGISTERED[k]; }).join(', ') : 'none') + ')');
     report(bad.btn, 'the button: aria-pressed after the click, the audio session ambient, where 4.5 puts it in each view');
     report(bad.snd, 'the reveal sounds an arrival for each hand that came, a thump for each of yours turned back, nothing for a missing act; the season\'s end chimes the page\'s N of 5 (' + sounds + ' read, ' + voices + ' cue voices)');
     var cbad = Object.keys(counts).filter(function (pl) { return counts[pl].some(function (c) { return c !== counts[pl][0]; }); });
@@ -982,11 +1029,9 @@ function sectionStubbed() {
   else wait('what is turned in the middle of a Life waits for a module that boots');
 }
 function extend(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
-function sectionRegistry() {                         // a test track: one relative Audio, after the wait, only with sound on
-  var src = MOD_SRC.sound, m = /var TRACKS = \{([\s\S]*?)\n\s*\};/.exec(src || '');
-  if (!m || !/valley: null/.test(m[1])) { fail('a test track could not be registered: sound.js has no "valley: null" in "var TRACKS = {" (4.7)'); return; }
-  var entry = "valley: { src: 'music/test-track.m4a', gainDb: -16, waitS: [1, 1], fadeInS: 1, fadeOutS: 1, maxS: 4, gapS: [1, 1] }";
-  var test = src.slice(0, m.index) + m[0].replace('valley: null', entry) + src.slice(m.index + m[0].length);
+function sectionRegistry() {                         // in copies: a test track (one relative Audio, after the wait, only with sound on), and no track
+  var test = tracksCopy(MOD_SRC.sound, TEST_TRACK), none = tracksCopy(MOD_SRC.sound, null);
+  if (test === null || none === null) { fail('a test track could not be registered: ' + NO_SLOT); return; }
   var spec = { place: 'valley', seed: 7, policy: 'send', mods: { motion: MOD_SRC.motion, sound: test }, stubs: true, days: 2 };
   var run = lifeRun(extend(spec, { sound: false }));
   var r = run.rec, before = r.audioEls.length + r.fetch + r.xhr;
@@ -995,6 +1040,110 @@ function sectionRegistry() {                         // a test track: one relati
   check(before === 0 && r2.audioEls.length === 1 && srcs.length >= 1 && srcs.every(function (s) { return /^music\/[a-z0-9-]+\.(mp3|m4a)$/.test(s); }) && !r2.fetch && !r2.xhr,
         'a test track: nothing requested with sound off; with sound on, one Audio with a relative src under music/ after the wait',
         'sound off: ' + before + ' requests; sound on: ' + r2.audioEls.length + ' Audio, srcs ' + JSON.stringify(srcs) + ', fetch ' + r2.fetch + ', XHR ' + r2.xhr);
+  var r0 = lifeRun(extend(spec, { mods: { motion: MOD_SRC.motion, sound: none }, sound: true })).rec;
+  check(r0.booted.sound && !r0.audioEls.length && !r0.audioSrcs.length && !r0.fetch && !r0.xhr && !r0.errors.length,
+        'no track anywhere (a copy): the same Life with sound on makes no Audio, fetch or XHR',
+        (r0.booted.sound ? '' : 'the copy does not boot; ') + r0.audioEls.length + ' Audio, srcs ' + JSON.stringify(r0.audioSrcs) + ', fetch ' + r0.fetch + ', XHR ' + r0.xhr + (r0.errors.length ? '; ' + r0.errors[0] : ''));
+  var st = strayFaults(MOD_SRC.sound);
+  check(!st.bad.length, 'a test track for the valley only: a Life in another place with sound on makes no Audio, fetch or XHR', st.bad.slice(0, 3).join(' | '));
+  check(SLOT_DEFAULTS !== null, 'the slot\'s defaults are read from sound.js (TRACK_DEFAULTS, with ' + TRACK_FIELDS.join(', ') + ')', 'var TRACK_DEFAULTS = { ... }; could not be read');
+  var bt = heardFaults(tracksCopy(MOD_SRC.sound, BARE_TRACK), 'valley', 'music/test-track.m4a', SLOT_DEFAULTS);
+  HEARD_OK = !bt.bad.length;
+  check(!bt.bad.length, 'a track with a src alone (a copy) is heard as the slot\'s defaults have it: ' + heardWords(SLOT_DEFAULTS), bt.bad.slice(0, 3).join(' | '));
+  var cf = carriedFaults(MOD_SRC.sound);
+  check(!cf.bad.length, 'a test track playing in the valley is let go when another place is chosen: paused within 3 s, no music in hand', cf.bad.slice(0, 3).join(' | '));
+  // the working file: each piece it registers is for a place there is, and is asked for when its wait is over
+  var regd = Object.keys(REGISTERED).sort(), lost = regd.filter(function (k) { return ALL_PLACES.indexOf(k) < 0; }), hb = [];
+  regd.filter(function (k) { return ALL_PLACES.indexOf(k) >= 0; }).forEach(function (k) {
+    heardFaults(MOD_SRC.sound, k, REGISTERED[k], REG_ENTRY[k]).bad.forEach(function (x) { hb.push(k + ': ' + x); });
+  });
+  check(!lost.length && !hb.length, 'each piece the working sound.js registers is for a place there is, and at the Opening is heard as its entry has it' + (regd.length ? regd.map(function (k) { return '; ' + k + ' ' + REGISTERED[k] + ': ' + heardWords(REG_ENTRY[k]); }).join('') : ' (none registered)'),
+        (lost.length ? 'registered for no place: ' + lost.join(', ') + (hb.length ? ' | ' : '') : '') + hb.slice(0, 3).join(' | '));
+}
+var HEARD_OK = false;                                // the src-alone track heard as the defaults have it, with nothing planted
+function okEntry(E) {
+  return !!E && [E.gainDb, E.fadeInS, E.fadeOutS, E.maxS].every(function (v) { return typeof v === 'number' && isFinite(v); }) &&
+         [E.waitS, E.gapS].every(function (v) { return !!v && v.length === 2 && isFinite(v[0]) && isFinite(v[1]) && v[1] >= v[0]; });
+}
+function heardWords(E) {
+  return okEntry(E) ? 'not before ' + E.waitS[0] + ' s, once by ' + E.waitS[1] + ' s, faded in over ' + E.fadeInS + ' s to ' + E.gainDb + ' dB, faded out over ' + E.fadeOutS + ' s and paused by ' + E.maxS + ' s' : 'its entry could not be read';
+}
+// with sound on at the Opening, the place's piece as its entry E (with the slot's defaults) has it: no Audio before
+// the shortest wait; by the longest, one Audio of its src, playing, its own gain ramped up over fadeInS to gainDb;
+// and maxS after it began (the stand-in's Audio has no length of its own), ramped down over fadeOutS and paused
+function heardFaults(soundSrc, place, src, E) {
+  var out = { bad: [], setup: false };
+  if (soundSrc === null) { out.setup = true; out.bad.push('a test track could not be registered: ' + NO_SLOT); return out; }
+  if (!okEntry(E)) { out.setup = true; out.bad.push('the entry, with the slot\'s defaults, could not be read'); return out; }
+  lifeRun({ place: place, seed: 7, w: 1280, h: 800, mods: { motion: MOD_SRC.motion, sound: soundSrc }, stubs: true, drive: function (run) {
+    var g = run.g, rec = run.rec, s, media = null, mk, gn, ev, ramps, t0, want = Math.pow(10, E.gainDb / 20), early = E.waitS[0] - 0.5, el;
+    function near(a, b, tol) { return typeof a === 'number' && Math.abs(a - b) <= tol; }
+    function moves() { ev = gn && gn.gain ? gn.gain._ev : []; ramps = ev.filter(function (x) { return x[0] === 'linearRampToValueAtTime'; }); }
+    seeded(g, 3);
+    processDue(g, rec);
+    if (!rec.booted.sound) { out.setup = true; out.bad.push('sound.js does not boot'); return; }
+    clickSound(run, 'opening');
+    if (!rec.ctx) { out.setup = true; out.bad.push('no AudioContext after the Sound button'); return; }
+    mk = rec.ctx.createMediaElementSource;
+    rec.ctx.createMediaElementSource = function (e) { media = mk.call(this, e); return media; };
+    if (early >= 0.5) {                               // (a wait that may be shorter than a second has no "before")
+      step(run, early * 1000);
+      if (rec.audioEls.length || rec.audioSrcs.length) { out.bad.push('an Audio ' + early + ' s after the Sound button, before the shortest wait (' + E.waitS[0] + ' s)'); return; }
+    } else early = 0;
+    step(run, (E.waitS[1] + 2 - early) * 1000);
+    s = g.AYSound._test.state(); el = rec.audioEls[0];
+    if (rec.audioEls.length !== 1 || rec.audioSrcs.length < 1 || rec.audioSrcs.some(function (x) { return x !== src; }) || s.music !== 'play' || s.musicDead || rec.fetch || rec.xhr || !el || el.paused) {
+      out.bad.push((E.waitS[1] + 2) + ' s after the Sound button: ' + rec.audioEls.length + ' Audio, srcs ' + JSON.stringify(rec.audioSrcs) + ' (wanted one, of ' + src + ', playing), music ' + s.music + (s.musicDead ? ', ended for the session' : '') + ', fetch ' + rec.fetch + ', XHR ' + rec.xhr);
+      return;
+    }
+    gn = media && media._out.length === 1 && media._out[0] && media._out[0].type === 'gain' ? media._out[0] : null; moves();
+    if (!gn) { out.bad.push('the Audio is not played through one gain of its own'); return; }
+    t0 = ramps.length === 1 ? ev[ev.indexOf(ramps[0]) - 1] : null;     // the level held at the moment it began
+    if (ramps.length !== 1 || !near(ramps[0][1], want, want * 1e-6) || !t0 || t0[0] !== 'setValueAtTime' || !near(ramps[0][2] - t0[2], Math.max(0.05, E.fadeInS), 0.011)) {
+      out.bad.push('its fade in: ' + ramps.length + ' ramp(s)' + (ramps.length ? ', the first to ' + ramps[0][1] + (t0 ? ' over ' + (Math.round((ramps[0][2] - t0[2]) * 1000) / 1000) + ' s' : '') : '') + ' (wanted one, to ' + (Math.round(want * 1e6) / 1e6) + ' (' + E.gainDb + ' dB) over ' + E.fadeInS + ' s)');
+      return;
+    }
+    step(run, (E.maxS + 1) * 1000);
+    s = g.AYSound._test.state(); moves();
+    if (ramps.length < 2 || ramps[1][1] !== 0 || !near(ramps[1][2] - t0[2], Math.max(E.maxS, E.fadeOutS), 0.08) || !near(ramps[1][2] - ev[ev.indexOf(ramps[1]) - 1][2], Math.max(0.05, E.fadeOutS), 0.011))
+      out.bad.push('its fade out: ' + (ramps.length < 2 ? 'none by ' + (E.maxS + 1) + ' s after it was heard' : 'to ' + ramps[1][1] + ', ending ' + (Math.round((ramps[1][2] - t0[2]) * 100) / 100) + ' s after it began') + ' (wanted to 0 over ' + E.fadeOutS + ' s, ending ' + E.maxS + ' s after it began)');
+    else if (E.gapS[0] >= 2 && (!el.paused || s.music !== 'wait' || ramps.length !== 2 || rec.audioEls.length !== 1))
+      out.bad.push('after its end: the element ' + (el.paused ? 'paused' : 'still playing') + ', music ' + s.music + ', ' + ramps.length + ' ramps, ' + rec.audioEls.length + ' Audio (wanted paused and waiting out its gap)');
+    rec.errors.slice(0, 1).forEach(function (x) { out.bad.push(x); });
+  } });
+  return out;
+}
+// a test track playing in the valley (a copy), then another place chosen at the Opening: the piece is faded out and
+// paused, and no music is in hand, since the new place has none
+function carriedFaults(soundSrc) {
+  var out = { bad: [], setup: false }, test = tracksCopy(soundSrc, TEST_TRACK), other = ALL_PLACES.filter(function (p) { return p !== 'valley'; })[0];
+  if (test === null || !other) { out.setup = true; out.bad.push(test === null ? 'a test track could not be registered: ' + NO_SLOT : 'no place but the valley to choose'); return out; }
+  lifeRun({ place: 'valley', seed: 7, w: 1280, h: 800, mods: { motion: MOD_SRC.motion, sound: test }, stubs: true, drive: function (run) {
+    var g = run.g, rec = run.rec, A0 = g.Audio, el = null, s, pick;
+    seeded(g, 3);
+    g.Audio = function (src) { var e = A0(src); el = e; return e; };
+    processDue(g, rec); clickSound(run, 'opening'); step(run, 2000);
+    s = g.AYSound._test.state();
+    if (!el || el.paused || s.music !== 'play') { out.setup = true; out.bad.push('the test track not playing at the Opening after 2 s (music ' + s.music + ')'); return; }
+    pick = g.document.getElementById('place-' + other);
+    if (!pick) { out.setup = true; out.bad.push('no option for ' + other + ' at the Opening'); return; }
+    pick.checked = true; pick.dispatch('change'); processDue(g, rec); step(run, 3000);
+    s = g.AYSound._test.state();
+    if (s.place !== other) { out.setup = true; out.bad.push('the place in hand did not change (' + s.place + ')'); return; }
+    if (!el.paused || s.music !== null) out.bad.push('3 s after ' + other + ' was chosen: the element ' + (el.paused ? 'paused' : 'still playing') + ', music ' + s.music);
+    rec.errors.slice(0, 1).forEach(function (x) { out.bad.push(x); });
+  } });
+  return out;
+}
+// a test track for the valley only (a copy): a Life somewhere else, with sound on, asks for no file
+function strayFaults(soundSrc) {
+  var out = { bad: [], setup: false }, test = tracksCopy(soundSrc, TEST_TRACK), pl = ALL_PLACES.filter(function (p) { return p !== 'valley'; })[0];
+  if (test === null || !pl) { out.setup = true; out.bad.push(test === null ? NO_SLOT : 'no place but the valley to play in'); return out; }
+  var r = lifeRun({ place: pl, seed: 7, policy: 'send', mods: { motion: MOD_SRC.motion, sound: test }, stubs: true, sound: true, days: 2 }).rec;
+  if (!r.booted.sound) { out.setup = true; out.bad.push('the copy does not boot'); }
+  if (r.audioEls.length || r.audioSrcs.length || r.fetch || r.xhr) out.bad.push(pl + ': ' + r.audioEls.length + ' Audio, srcs ' + JSON.stringify(r.audioSrcs) + ', fetch ' + r.fetch + ', XHR ' + r.xhr);
+  r.errors.slice(0, 1).forEach(function (x) { out.bad.push(x); });
+  return out;
 }
 function sectionWide() {                             // in domshim the day map is the compact sheet at 400 and 1280 wide: a tablet's is wide
   var pl = PLACES.indexOf('banks') >= 0 ? 'banks' : PLACES[0], tw = TWINS[pl], run = lifeRun({ place: pl, seed: tw.a.seed, policy: tw.a.policy, w: 800, h: 800, mods: 'files', stubs: true, sound: true });
@@ -1193,10 +1342,8 @@ function shotFaults(mods) {
 }
 // a track (a test entry, as sectionRegistry's) whose first play() is refused for want of a tap (NotAllowedError)
 function refusedFaults(soundSrc) {
-  var m = /var TRACKS = \{([\s\S]*?)\n\s*\};/.exec(soundSrc || ''), out = { bad: [] };
-  if (!m || !/valley: null/.test(m[1])) { out.bad.push('no "valley: null" in sound.js\'s "var TRACKS = {" to register a test track'); return out; }
-  var entry = "valley: { src: 'music/test-track.m4a', gainDb: -16, waitS: [1, 1], fadeInS: 1, fadeOutS: 1, maxS: 4, gapS: [1, 1] }";
-  var test = soundSrc.slice(0, m.index) + m[0].replace('valley: null', entry) + soundSrc.slice(m.index + m[0].length);
+  var test = tracksCopy(soundSrc, TEST_TRACK), out = { bad: [], setup: false };
+  if (test === null) { out.setup = true; out.bad.push('a test track could not be registered: ' + NO_SLOT); return out; }
   lifeRun({ place: 'valley', seed: 7, w: 1280, h: 800, mods: { motion: MOD_SRC.motion, sound: test }, stubs: true, drive: function (run) {
     var g = run.g, rec = run.rec, A0 = g.Audio, refuse = 1, el = null, X = g.AYSound._test, s;
     seeded(g, 3);
@@ -1211,6 +1358,7 @@ function refusedFaults(soundSrc) {
       if (!el || el.plays !== plays || s.music !== music || s.musicDead) out.bad.push(what + ': ' + (el ? el.plays : 0) + ' plays, music ' + s.music + (s.musicDead ? ', ended for the session' : ''));
     }
     processDue(g, rec); clickSound(run, 'opening'); step(run, 3000);
+    if (!el || !el.plays) { out.setup = true; out.bad.push('the test track never asked to play (' + (el ? el.plays : 'no Audio') + ')'); return; }
     at('refused', 1, 'held');
     tap(run, 'begin'); step(run, 3000);
     at('no tap since', 1, 'held');
@@ -1271,10 +1419,8 @@ function armFaults(soundSrc) {
 // off and the Afterwards pause it too) is rejected with AbortError: not a media error, so the music is not ended and
 // plays again when the page is shown
 function abortFaults(soundSrc) {
-  var m = /var TRACKS = \{([\s\S]*?)\n\s*\};/.exec(soundSrc || ''), out = { bad: [] };
-  if (!m || !/valley: null/.test(m[1])) { out.bad.push('no "valley: null" in sound.js\'s "var TRACKS = {" to register a test track'); return out; }
-  var entry = "valley: { src: 'music/test-track.m4a', gainDb: -16, waitS: [1, 1], fadeInS: 1, fadeOutS: 1, maxS: 4, gapS: [1, 1] }";
-  var test = soundSrc.slice(0, m.index) + m[0].replace('valley: null', entry) + soundSrc.slice(m.index + m[0].length);
+  var test = tracksCopy(soundSrc, TEST_TRACK), out = { bad: [], setup: false };
+  if (test === null) { out.setup = true; out.bad.push('a test track could not be registered: ' + NO_SLOT); return out; }
   lifeRun({ place: 'valley', seed: 7, w: 1280, h: 800, mods: { motion: MOD_SRC.motion, sound: test }, stubs: true, drive: function (run) {
     var g = run.g, rec = run.rec, A0 = g.Audio, el = null, aborted = 0, X = g.AYSound._test, s;
     seeded(g, 3);
@@ -1286,7 +1432,7 @@ function abortFaults(soundSrc) {
       return e;
     };
     processDue(g, rec); clickSound(run, 'opening'); step(run, 2000);
-    if (!el || el.plays !== 1) { out.bad.push('the track not started (' + (el ? el.plays : 0) + ' plays)'); return; }
+    if (!el || el.plays !== 1) { out.setup = true; out.bad.push('the track not started (' + (el ? el.plays : 0) + ' plays)'); return; }
     setHidden(run, true); processDue(g, rec); step(run, 600);
     s = X.state();
     if (!aborted) out.bad.push('the hidden page did not pause the pending play()');
@@ -1585,9 +1731,18 @@ function sectionPlanted() {
     undone('a sound.js that lets a one-shot sound on through a reveal', SD, 'if (S.shots[i].end > first - HOLD_MS / 1000) release(S.shots[i], t); else keep.push(S.shots[i]);', 'keep.push(S.shots[i]);',
            function (s) { var r = shotFaults({ motion: M, sound: s }); return [r.bad.length > 0, first(r.bad, 'nothing reported')]; });
     undone('a sound.js that ends the music for the session when play() is refused for want of a tap', SD, "err && err.name === 'NotAllowedError'", 'false',
-           function (s) { var r = refusedFaults(s); return [r.bad.length > 0, first(r.bad, 'nothing reported')]; });
+           function (s) { var r = refusedFaults(s); return [r.bad.length > 0 && !r.setup, first(r.bad, 'nothing reported')]; });
     undone('a sound.js that ends the music for the session when its own pause() cuts a pending play() short (AbortError)', SD, "if (err && err.name === 'AbortError') return;", '',
-           function (s) { var r = abortFaults(s); return [r.bad.length > 0, first(r.bad, 'nothing reported')]; });
+           function (s) { var r = abortFaults(s); return [r.bad.length > 0 && !r.setup, first(r.bad, 'nothing reported')]; });
+    undone('a sound.js that plays the valley\'s piece in every place', SD, 'var e = has(TRACKS, place) ? TRACKS[place] : null, out, k;', 'var e = TRACKS.valley, out, k;',
+           function (s) { var r = strayFaults(s); return [r.bad.length > 0 && !r.setup, first(r.bad, 'nothing reported')]; });
+    function heardPlant(s) { var r = heardFaults(tracksCopy(s, BARE_TRACK), 'valley', 'music/test-track.m4a', SLOT_DEFAULTS); return [HEARD_OK && r.bad.length > 0 && !r.setup, HEARD_OK ? first(r.bad, 'nothing reported') : 'the check fails with nothing planted']; }
+    undone('a sound.js whose slot forgets its defaults (a track with a src alone is never asked for)', SD, 'out = copyEntry(TRACK_DEFAULTS);', 'out = {};', heardPlant);
+    undone('a sound.js that asks for a piece after a tenth of its wait', SD, "refused: false }; musicWait(M, rnd(entry.waitS[0], entry.waitS[1]));", "refused: false }; musicWait(M, rnd(entry.waitS[0], entry.waitS[1]) / 10);", heardPlant);
+    undone('a sound.js that plays a piece at full level, not at its gainDb', SD, 'ramp(g, dbGain(e.gainDb), t,', 'ramp(g, 1, t,', heardPlant);
+    undone('a sound.js that never fades a piece out or stops it at maxS', SD, 'len = Math.min(dur, e.maxS);', 'len = 1e9;', heardPlant);
+    undone('a sound.js that carries a place\'s piece into the next place', SD, 'if (M && M.place !== S.place) { musicRelease(M, 2.5); M = S.music = null; }', '',
+           function (s) { var r = carriedFaults(s); return [r.bad.length > 0 && !r.setup, first(r.bad, 'nothing reported')]; });
     undone('a sound.js whose first hide\'s wait suspends the audio through a later hide\'s fade', SD, ' && S.awayGen === ag', '',
            function (s) { var r = hideShowHide(s); return [r.bad.length > 0, first(r.bad, 'nothing reported')]; });
     undone('a sound.js whose memory option takes a first press on the Sound button as its own (and the button then turns sound off)', SD, 'if (onButton(e)) return;', '',
