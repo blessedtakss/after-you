@@ -30,11 +30,12 @@
   };
 
   // ---- the music slot -----------------------------------------------------------------------
-  // With every entry null there is no media element, no request and no listener. tools/pages.sh copies
-  // each registered src into the site and refuses to build when one is missing.
+  // For a place whose entry is null there is no media element, no request and no listener. tools/pages.sh
+  // copies each registered src into the site and refuses to build when one is missing.
   var TRACKS = {        // one instrumental per place, or null; src relative, under music/
-    valley: null, banks: null, watch: null, bridges: null, saltmarket: null
-    // valley: { src: 'music/valley.mp3', gainDb: -16, waitS: [20, 40], fadeInS: 6, fadeOutS: 8, maxS: 150, gapS: [45, 120] }
+    valley: { src: 'music/valley.m4a' },
+    banks: null, watch: null, bridges: null, saltmarket: null
+    // every field: { src: 'music/valley.m4a', gainDb: -16, waitS: [20, 40], fadeInS: 6, fadeOutS: 8, maxS: 150, gapS: [45, 120] }
   };
   var TRACK_DEFAULTS = { gainDb: -16, waitS: [20, 40], fadeInS: 6, fadeOutS: 8, maxS: 150, gapS: [45, 120] };
   var SRC_RE = /^music\/[a-z0-9-]+\.(mp3|m4a)$/;
