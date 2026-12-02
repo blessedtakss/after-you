@@ -16,6 +16,8 @@ Every fingerprint the run compares at a ref is the same as at v0.5.0, and so the
 
 Seen before the release: in the local preview the page's own server sends `music/valley.mp4` as `video/mp4`, and the browser (the Claude app's browser pane, built on Chromium) loaded it as sound and played it, muted, for three seconds without an error. On a private test page on claude.ai, opened by the owner, the piece as an `.mp4` file loaded and played inside the claude.ai frame.
 
+Seen after the release: the web address serves v0.5.1 (`version.txt` names the tag and commit 2bd76d3), with `music/valley.mp4` byte for byte the tagged file, sent as `video/mp4` and answering part-of-file requests; the old `music/valley.m4a` address is gone; the registered file loaded and played there, muted, for three seconds with no error. The claude.ai link, published again with the new `sound.js` and `music/valley.mp4`, loads and holds both files as tagged; the piece playing in the game there is left for the owner's ear.
+
 ## v0.5.0: the valley's music
 
 Measured on 2 December 2026 with `checks/run-all.sh v0.4.0` on the working tree that was then committed and tagged v0.5.0 (the md5 of every game file at the end of the run is the tagged file's): `RUN-ALL: PASS (16 of 16 checks, against v0.4.0, 476 s)`. The only game file that differs from v0.4.0 is `sound.js` (the valley's entry in `TRACKS`).
