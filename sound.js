@@ -34,7 +34,8 @@
   // copies each registered src into the site and refuses to build when one is missing.
   var TRACKS = {        // one instrumental per place, or null; src relative, under music/
     valley: { src: 'music/valley.mp4' },
-    banks: null, watch: null, bridges: null, saltmarket: null
+    banks: { src: 'music/banks.mp4' },
+    watch: null, bridges: null, saltmarket: null
     // every field: { src: 'music/valley.mp4', gainDb: -16, waitS: [20, 40], fadeInS: 6, fadeOutS: 8, maxS: 150, gapS: [45, 120] }
   };
   var TRACK_DEFAULTS = { gainDb: -16, waitS: [20, 40], fadeInS: 6, fadeOutS: 8, maxS: 150, gapS: [45, 120] };
