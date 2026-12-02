@@ -10,8 +10,12 @@
  * Nothing touches the DOM, a timer, a listener or the clock when the file loads: it loads in the bare
  * jsc shell as in a browser. Every wait runs on the audio clock (a silent source's onended): no
  * timer of the window, no frame callback, and no clock but AudioContext.currentTime.
+ * Once sound is on, five switches stand under the button on the Opening and in the Chronicle, one for
+ * each kind of sound (KINDS): the bed's air and water, its passing one-shots, the cues, the arrival
+ * notes, and the music. All are on until the reader switches one off; a kind that is off makes no
+ * sound, and with the music off no music file is asked for. A switch never starts sound.
  *   AYSound.boot(ctx) -> bool   true where Web Audio exists, and then the Sound button is made
- *                               ctx: { doc, still(), hidden(), sheet(), place(), label } (app.js bootFx)
+ *                               ctx: { doc, still(), hidden(), sheet(), place(), label, kinds } (app.js bootFx)
  *   AYSound.cue(name, data)     one of the page's moments, with what the page shows of it (app.js cue)
  *   AYSound.TIMING              the reveal's timings in ms, the same as AYMotion.TIMING
  *   AYSound.tracks()            the music registered in TRACKS, copied ({ place: entry })
@@ -48,6 +52,14 @@
   // or key anywhere on the page (the browser allows sound only from inside such an input).
   var STORE_KEY = 'after-you.sound.v1';
   var ARM_FROM_MEMORY = false;
+
+  // ---- the kinds of sound -------------------------------------------------------------------
+  // Each kind has a switch of its own (ctx.kinds letters them), shown only while sound is on, on the
+  // Opening and in the Chronicle. KINDS_KEY keeps the names of the kinds switched off, joined by commas
+  // ('' when none is): read inside the Sound button's first click, written when a switch is pressed.
+  var KINDS = ['air', 'passing', 'cues', 'arrivals', 'music'];
+  var KINDS_KEY = 'after-you.sound-kinds.v1';
+  var KIND_VIEWS = { opening: true, chronicle: true };
 
   // ---- levels -------------------------------------------------------------------------------
   // A cue's level is its peak before the master (-3 dB); each place's bed is BED_DB RMS at the output,
@@ -405,7 +417,9 @@
 
   // ---- the live state -----------------------------------------------------------------------
   // S exists from boot on; S.ac (the one AudioContext) only from the Sound button's first click.
-  var S = null, LOG = null, BTN_ID = 'sound-btn';
+  var S = null, LOG = null, BTN_ID = 'sound-btn', ROW_ID = 'sound-kinds';
+  var TICK = '<svg class="sound-kind-tick" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">' +
+    '<path d="M2 6.4l2.7 2.7L10 3.5"></path></svg>';
   var GLYPH = '<svg class="sound-glyph" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">' +
     '<path class="sound-cone" d="M3.5 7.6h3l4-3.3v11.4l-4-3.3h-3z"></path>' +
     '<path class="sound-wave" d="M13.1 7.4a3.6 3.6 0 0 1 0 5.2"></path>' +
@@ -427,7 +441,8 @@
     S = { ctx: ctx, doc: ctx.doc, AC: AC, ac: null, n: null, btn: null, on: false, away: false, gen: 0, awayGen: 0, heard: false,
           place: place, view: 'opening', day: 0, phase: null, opened: false, isNew: [],
           bed: null, bedGen: 0, applied: null, windows: [], recent: {}, voices: [], shots: [], duckUntil: 0, idleAt: null,
-          music: null, musicGen: 0, musicDead: false, buffers: null, meter: null, listening: listening };
+          music: null, musicGen: 0, musicDead: false, buffers: null, meter: null, listening: listening,
+          kinds: null, row: null, kindBtns: null };
     try { mountButton(); } catch (e) { S = null; return false; }
     if (ARM_FROM_MEMORY && recall() === 'on') armOnInput();
     return true;
@@ -437,6 +452,8 @@
   function mountButton() {
     var doc = S.doc, old = doc.getElementById ? doc.getElementById(BTN_ID) : null, btn, word;
     if (old && old.parentNode) old.parentNode.removeChild(old);      // a second boot makes the one button afresh
+    old = doc.getElementById ? doc.getElementById(ROW_ID) : null;
+    if (old && old.parentNode) old.parentNode.removeChild(old);      // and its row of switches with it
     btn = doc.createElement('button');
     btn.setAttribute('type', 'button');
     btn.setAttribute('id', BTN_ID);
@@ -483,6 +500,69 @@
   function onButton(e) { var n = e && e.target, b = S && S.btn; return !!(n && b && (n === b || (typeof b.contains === 'function' && b.contains(n)))); }
   function press() { if (!S) return; if (S.on) turnOff(); else turnOn(); }
 
+  // ---- the switches -------------------------------------------------------------------------
+  function kindOn(k) { return !S.kinds || S.kinds[k] !== false; }
+  function recallKinds() {
+    var out = {}, raw = null, off, i;
+    for (i = 0; i < KINDS.length; i++) out[KINDS[i]] = true;
+    try { raw = root.localStorage.getItem(KINDS_KEY); } catch (e) { raw = null; }
+    if (typeof raw === 'string' && raw.length) { off = raw.split(','); for (i = 0; i < off.length; i++) if (has(out, off[i])) out[off[i]] = false; }
+    return out;
+  }
+  function rememberKinds() {
+    var off = [], i;
+    for (i = 0; i < KINDS.length; i++) if (!S.kinds[KINDS[i]]) off.push(KINDS[i]);
+    try { root.localStorage.setItem(KINDS_KEY, off.join(',')); } catch (e) { /* storage refused: the switches still work */ }
+  }
+  function mountKinds() {                             // once, inside the Sound button's first click
+    var doc = S.doc, words = S.ctx.kinds, row, i, k, b, word;
+    if (S.row || !words || typeof words !== 'object') return;
+    row = doc.createElement('div');
+    row.className = 'sound-kinds';
+    row.setAttribute('id', ROW_ID);
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', String(S.ctx.label || ''));
+    S.kindBtns = {};
+    for (i = 0; i < KINDS.length; i++) {
+      k = KINDS[i];
+      if (typeof words[k] !== 'string' || !words[k]) continue;
+      b = doc.createElement('button');
+      b.setAttribute('type', 'button');
+      b.setAttribute('id', ROW_ID + '-' + k);
+      b.className = 'sound-kind';
+      b.setAttribute('aria-pressed', kindOn(k) ? 'true' : 'false');
+      b.innerHTML = TICK;
+      word = doc.createElement('span');
+      word.textContent = words[k];
+      b.appendChild(word);
+      b.addEventListener('click', quietly(pressKind(k)));
+      row.appendChild(b);
+      S.kindBtns[k] = b;
+    }
+    S.row = row;
+  }
+  function placeKinds(view) {                         // under the view's row of actions, or out of the page
+    var row = S.row, btn = S.btn, par;
+    if (!row) return;
+    par = btn && btn.parentNode;
+    if (!S.on || !KIND_VIEWS[view] || !par || !par.parentNode) { if (row.parentNode) row.parentNode.removeChild(row); return; }
+    if (par.nextSibling !== row || row.parentNode !== par.parentNode) par.parentNode.insertBefore(row, par.nextSibling);
+  }
+  function pressKind(k) { return function () { if (S && S.kinds) setKind(k, !kindOn(k)); }; }
+  function setKind(k, on) {
+    var t, i;
+    if (!has(S.kinds, k)) return;
+    S.kinds[k] = !!on;
+    if (S.kindBtns && S.kindBtns[k]) S.kindBtns[k].setAttribute('aria-pressed', on ? 'true' : 'false');
+    rememberKinds();
+    if (!S.on || !S.n) return;
+    t = now();
+    if (k === 'air' && S.bed) for (i = 0; i < S.bed.fades.length; i++) ramp(S.bed.fades[i], on ? S.bed.fulls[i] : 0, t, 0.4);
+    if (k === 'passing' && !on) { for (i = 0; i < S.shots.length; i++) release(S.shots[i], t); S.shots = []; }
+    if (k === 'music') music();
+    input();
+  }
+
   // ---- on and off ---------------------------------------------------------------------------
   function turnOn() {
     var ac = S.ac, p, gen;
@@ -497,6 +577,8 @@
     S.on = true; S.gen++; gen = S.gen;
     setPressed(true);
     remember('on');
+    if (!S.kinds) S.kinds = recallKinds();
+    try { mountKinds(); placeKinds(S.view); } catch (e) { /* the switches are never needed */ }
     try { p = ac.resume(); } catch (e) { p = null; }
     unlock();
     if (p && typeof p.then === 'function') {
@@ -517,6 +599,7 @@
     S.on = false; S.gen++; gen = S.gen;
     setPressed(false);
     remember('off');
+    try { placeKinds(S.view); } catch (e) { /* gone */ }
     if (!ac || !S.n) return;
     level(0, 0.4);
     musicHold(0.4);
@@ -525,6 +608,7 @@
   function fail() {                                    // resume() refused: back to off
     S.on = false; S.gen++;
     setPressed(false);
+    try { placeKinds(S.view); } catch (e) { /* gone */ }
     if (S.n) level(0, 0.05);
     musicHold(0.05);
     suspend();
@@ -681,6 +765,7 @@
     pruneVoices(t);
     for (i = 0; i < evs.length; i++) {
       e = evs[i];
+      if (!kindOn(e.voice === 'arrival' ? 'arrivals' : 'cues')) continue;      // a kind switched off plays nothing
       at = Math.max(t, base + e.at / 1000);
       key = e.voice + '|' + (e.f || '') + '|' + e.pan + '|' + (e.send ? 1 : 0);
       if (has(S.recent, key) && Math.abs(S.recent[key] - at) < MERGE_MS / 1000) continue;
@@ -807,7 +892,8 @@
     S.applied = spec;
   }
   function startBed(spec, fade) {
-    var ac = S.ac, t = now(), bed = { place: spec.place, gen: ++S.bedGen, layers: [], srcs: [], nodes: [], fades: [] }, i, j, L, lay, src, f, g, groups, o, d, osc;
+    var ac = S.ac, t = now(), bed = { place: spec.place, gen: ++S.bedGen, layers: [], srcs: [], nodes: [], fades: [], fulls: [] }, i, j, L, lay, src, f, g, groups, o, d, osc;
+    var air = kindOn('air') ? 1 : 0;                   // the air and water switched off: the layers stand at nothing
     for (i = 0; i < spec.layers.length; i++) {
       L = spec.layers[i];
       lay = { bands: [], gains: [] };
@@ -824,8 +910,8 @@
       }
       for (j = 0; j < L.gains.length; j++) {
         g = ac.createGain(); g.gain.value = 0;
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(L.gains[j], t + fade);
-        g.connect(S.n.bedSum); lay.gains.push(g); bed.nodes.push(g); bed.fades.push(g.gain);
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(air * L.gains[j], t + fade);
+        g.connect(S.n.bedSum); lay.gains.push(g); bed.nodes.push(g); bed.fades.push(g.gain); bed.fulls.push(L.gains[j]);
       }
       if (lay.gains.length === 1) for (j = 0; j < lay.bands.length; j++) lay.bands[j].connect(lay.gains[0]);
       else for (j = 0; j < lay.bands.length; j++) lay.bands[j].connect(lay.gains[j]);
@@ -835,10 +921,10 @@
         if (!groups[o.group]) {
           d = ac.createGain(); d.gain.value = 0;
           var full = o.to === 'gain' ? o.depth * L.gains[Math.min(o.band, L.gains.length - 1)] : o.depth;
-          d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(full, t + fade);
+          d.gain.setValueAtTime(0, t); d.gain.linearRampToValueAtTime(o.to === 'gain' ? air * full : full, t + fade);
           d.connect(o.to === 'gain' ? lay.gains[Math.min(o.band, lay.gains.length - 1)].gain : lay.bands[o.band].frequency);
           groups[o.group] = d; bed.nodes.push(d);
-          if (o.to === 'gain') bed.fades.push(d.gain);
+          if (o.to === 'gain') { bed.fades.push(d.gain); bed.fulls.push(full); }
         }
         osc = ac.createOscillator(); osc.frequency.value = o.hz;
         osc.connect(groups[o.group]); bed.srcs.push(osc); bed.nodes.push(osc);
@@ -871,7 +957,7 @@
     wait(gap, function () {
       if (!S || S.bed !== bed || bed.gone) return;    // a new place ended this chain
       var live = bedFor(S.place, S.view, S.day, S.phase, S.opened).shot, t = now() + 0.05, parts, dur, clear;
-      if (!live || !S.on || S.away) { shotNext(bed, null); return; }
+      if (!live || !S.on || S.away || !kindOn('passing')) { shotNext(bed, null); return; }
       parts = shotParts(spec.name);
       dur = partsEnd(parts);
       clear = clearAt(t, dur);
@@ -902,13 +988,13 @@
   }
 
   // ---- the music ----------------------------------------------------------------------------
-  // Only with a valid entry for the place in hand, sound on, the tab in front and a view with music:
+  // Only with a valid entry for the place in hand, sound on, the music's own switch on, the tab in front and a view with music:
   // a wait (waitS), then a media element streamed through Web Audio (its own gain carries the level:
   // iOS ignores the element's volume), faded in, faded out before min(duration, maxS), a gap (gapS)
   // and again: never a hard loop. A new place lets it go and waits afresh; an error or a stall ends
   // music for the session, a play() refused for want of a tap only holds it. Every wait is on the
   // audio clock.
-  function musicAllowed() { return !!(S.on && !S.away && !S.musicDead && MUSIC_VIEWS[S.view]); }
+  function musicAllowed() { return !!(S.on && !S.away && !S.musicDead && MUSIC_VIEWS[S.view] && kindOn('music')); }
   function music(resumeHeld) {
     if (!S.n) return;
     var M = S.music, entry = trackFor(S.place);
@@ -1042,6 +1128,7 @@
       S.view = d.view;
       if (d.view === 'afterwards') S.opened = false;
       placeButton(d.view);
+      try { placeKinds(d.view); } catch (e) { /* the switches are never needed */ }
       bedMoves = true;
     } else if (name === 'day' && num(d.day)) { S.day = d.day; S.phase = 'choose'; bedMoves = true; }
     else if (name === 'map' && d.mode === 'day' && num(d.day) && (d.day !== S.day || d.phase !== S.phase)) { S.day = d.day; S.phase = d.phase; bedMoves = true; }
@@ -1061,7 +1148,9 @@
     if (!S) return null;
     return { on: S.on, context: !!S.ac, away: S.away, place: S.place, view: S.view, day: S.day, phase: S.phase, opened: S.opened,
              bedPlace: S.bed ? S.bed.place : null, bedNodes: S.bed ? S.bed.count : 0, voices: S.voices.length,
-             music: S.music ? S.music.state : null, musicDead: S.musicDead, button: S.btn };
+             music: S.music ? S.music.state : null, musicDead: S.musicDead, button: S.btn,
+             kinds: S.kinds ? { air: S.kinds.air, passing: S.kinds.passing, cues: S.kinds.cues, arrivals: S.kinds.arrivals, music: S.kinds.music } : null,
+             switches: !!(S.row && S.row.parentNode) };
   }
   // A debug meter: the peak at the output since the last call, in dBFS (a script node on the output,
   // made on the first call). For a reader's console, never for the page.

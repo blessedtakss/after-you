@@ -189,7 +189,7 @@
     for (i = 0; i < FX.length; i++) { try { FX[i].cue(name, d); } catch (e) { /* the page never needs them */ } }
   }
   function bootFx() {
-    var mods = [window.AYMotion, window.AYSound], i, ctx = { doc: document, hidden: pageHidden, sheet: sheetDef, label: W.soundWord,
+    var mods = [window.AYMotion, window.AYSound], i, ctx = { doc: document, hidden: pageHidden, sheet: sheetDef, label: W.soundWord, kinds: W.soundKinds,
       still: function () { return mqStill.matches; }, place: function () { return state.place; } };
     FX = [];
     for (i = 0; i < mods.length; i++) { try { if (mods[i] && mods[i].boot && mods[i].boot(ctx)) FX.push(mods[i]); } catch (e) { /* off */ } }
@@ -221,6 +221,7 @@
   function fresh() { return now() - state.viewAt < SETTLE_MS; }
   function showView(name, quiet) {
     cancelTimers();
+    quitDisarm();
     state.view = name;
     state.viewAt = quiet ? 0 : now();
     var nodes = document.querySelectorAll('[data-view]'), i;
@@ -503,6 +504,7 @@
     setText('h-chron-range', H.range); setText('h-chron-last', H.lastDay); setText('h-chron-mattered', H.mattered);
     setText('h-chron-became', H.became); setText('chron-became-sub', H.becameSub); setText('h-chron-afterword', H.afterword);
     setText('again', W.again()); setText('again-same', W.againSame()); setText('other-place', W.otherPlace());
+    if (!quitArmed) QUIT_IDS.forEach(function (id) { setText(id, W.quit()); });
     setText('opening-places-head', W.placesHead());
     var ld = W.legendDay(), la = W.legendAfter(), lm = W.legendMarks(), fl = W.flowLabels(p), k = stockOf(p);
     setText('map-day-key-head', W.legendHead());
@@ -1539,8 +1541,33 @@
     } else if (list.getAttribute('tabindex') !== null) { list.removeAttribute('tabindex'); list.removeAttribute('aria-labelledby'); }
   }
 
-  // From the Chronicle back to the Opening, to choose another place (the Life just lived is done
-  // and stored); the focus goes to the place in hand among the choices.
+  // ---- quitting a Life in progress ------------------------------------------------------------
+  // A quiet button in the day's, Leaving's and the Afterwards' own rows goes back to the Opening. Nothing
+  // of the Life is kept: a life is stored only when its Chronicle opens. It asks once: the first press
+  // arms the button (its words change, and a line says so for a screen reader), and a second press on it
+  // quits. A press anywhere else, a new view, or the button losing the focus sets it back.
+  var QUIT_IDS = ['quit-day', 'quit-leaving', 'quit-after'], QUIT_VIEWS = { day: true, leaving: true, afterwards: true };
+  var quitArmed = null, quitAt = 0;
+  function quitDisarm() {
+    if (!quitArmed) return;
+    quitArmed.textContent = W.quit(); quitArmed.classList.remove('is-armed');
+    quitArmed = null; setText('quit-say', '');
+  }
+  function quitPress(btn) {
+    if (!state.life || !QUIT_VIEWS[state.view] || fresh()) return;
+    if (quitArmed === btn) {
+      if (now() - quitAt < SETTLE_MS) return;      // the second click of a double click is not an answer
+      quitDisarm(); goOpening(); return;
+    }
+    quitDisarm();
+    quitArmed = btn; quitAt = now();
+    btn.textContent = W.quitSure(); btn.classList.add('is-armed');
+    setText('quit-say', W.quitSay());
+  }
+
+  // Back to the Opening: from the Chronicle, to choose another place (the Life just lived is done and
+  // stored), or from a Life quit part-way (nothing of it is stored); the focus goes to the place in hand
+  // among the choices.
   function goOpening() {
     var had = state.place;
     cancelTimers();
@@ -1647,6 +1674,12 @@
     $('again').addEventListener('click', function () { if (state.view === 'chronicle' && !fresh()) beginLife(randomSeed()); });
     $('again-same').addEventListener('click', function () { if (state.view === 'chronicle' && !fresh() && state.seed !== null) beginLife(state.seed); });
     $('other-place').addEventListener('click', function () { if (state.view === 'chronicle' && !fresh()) goOpening(); });
+    QUIT_IDS.forEach(function (id) {
+      var b = $(id);
+      b.addEventListener('click', function () { quitPress(b); });
+      b.addEventListener('blur', function () { if (quitArmed === b) quitDisarm(); });
+    });
+    $('app').addEventListener('click', function (e) { if (quitArmed && e.target !== quitArmed) quitDisarm(); });
     $('opening-places').addEventListener('change', function (e) {
       var t = e.target;
       if (t && t.type === 'radio' && t.name === 'place' && t.checked) choosePlace(t.value);
